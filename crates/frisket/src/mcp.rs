@@ -419,7 +419,7 @@ mod tests {
         assert_eq!(payload["ok"], true);
         assert_eq!(payload["encoding"], "base64");
         let raw_b64 = payload["data"].as_str().expect("base64 docx");
-        let decoded = crate::mcp_render::decode_base64(raw_b64).expect("decoded zip");
+        let decoded = frisket_model::base64::decode_base64(raw_b64).expect("decoded zip");
         assert!(decoded.starts_with(b"PK\x03\x04"));
 
         let empty_req = json!({

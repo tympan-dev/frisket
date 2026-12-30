@@ -1,36 +1,7 @@
-//! Pure Base64 encoder (RFC 4648) for embedding 3x PNG figures in calibrated HTML workbenches.
+//! Figures of calibrated HTML workbenches: 3x PNGs embedded as Base64.
 
 use crate::gdocs_runs::{heading_font, mono_font};
-
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/// Encode raw bytes as standard Base64 without line breaks.
-#[must_use]
-pub(crate) fn encode_base64(input: &[u8]) -> String {
-    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
-    let (chunks, rem) = input.as_chunks::<3>();
-    for chunk in chunks {
-        let n = (u32::from(chunk[0]) << 16) | (u32::from(chunk[1]) << 8) | u32::from(chunk[2]);
-        out.push(ALPHABET[((n >> 18) & 63) as usize] as char);
-        out.push(ALPHABET[((n >> 12) & 63) as usize] as char);
-        out.push(ALPHABET[((n >> 6) & 63) as usize] as char);
-        out.push(ALPHABET[(n & 63) as usize] as char);
-    }
-    if rem.len() == 1 {
-        let n = u32::from(rem[0]) << 16;
-        out.push(ALPHABET[((n >> 18) & 63) as usize] as char);
-        out.push(ALPHABET[((n >> 12) & 63) as usize] as char);
-        out.push('=');
-        out.push('=');
-    } else if rem.len() == 2 {
-        let n = (u32::from(rem[0]) << 16) | (u32::from(rem[1]) << 8);
-        out.push(ALPHABET[((n >> 18) & 63) as usize] as char);
-        out.push(ALPHABET[((n >> 12) & 63) as usize] as char);
-        out.push(ALPHABET[((n >> 6) & 63) as usize] as char);
-        out.push('=');
-    }
-    out
-}
+use frisket_model::base64::encode_base64;
 
 /// Read `(width, height)` in pixels from a PNG IHDR header (returns `None` on invalid bytes).
 fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {

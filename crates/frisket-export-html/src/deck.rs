@@ -5,8 +5,8 @@ use frisket_model::ast::TableAlign;
 use frisket_model::deck::{PlacedDeck, SlideElementKind, SlideTemplate};
 use frisket_model::layout::{AssetMap, KitSpec, PlacedLine, PlacedRow, RunStyle};
 
-use crate::base64::encode_base64;
 use crate::gdocs_runs::{body_font, escape_html as esc, heading_font, mono_font};
+use frisket_model::base64::encode_base64;
 
 /// Render a kernel-validated 16:9 [`PlacedDeck`] to standalone responsive HTML with speaker notes.
 #[must_use]

@@ -16,10 +16,10 @@ allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
 wildcards = "deny"
 allow-wildcard-paths = true
 multiple-versions = "deny"
-# tauten-macros v2.2.0 pins syn 2 while serde_derive/bytemuck_derive use syn 3;
+# tauten-macros v2.3.0 pins syn 2 while serde_derive/bytemuck_derive use syn 3;
 # syn is a proc-macro build dependency only and is never linked into frisket.
 # The tauten 2.1.0 crates come only with the pinned Tympan v0.10.0. Remove their three entries when
-# Frisket pins a Tympan release that is on tauten 2.2.
+# Frisket pins a Tympan release that is on tauten 2.3.
 skip = [
   { crate = "syn@2.0.119", reason = "proc-macro-only dependency of tauten-macros" },
   { crate = "tauten@2.1.0", reason = "dependency of the pinned tympan-* v0.10.0" },

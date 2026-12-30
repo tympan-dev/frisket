@@ -6,10 +6,17 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ### Changed
 
-- **Tauten `v2.2.0` (`#39`):** The shapes of the frontmatter and of the `frisket fix --format json`
+- **Tauten `v2.3.0` (`#39`):** The shapes of the frontmatter and of the `frisket fix --format json`
   result are locked, and no file access is possible outside startup.
 - **Line spacing in a Docs patch (`#39`):** `line_spacing_pct` is from 1 to 1000; a patch with
   another value is refused when it is read. The JSON is otherwise unchanged.
+
+### Fixed
+
+- **Output is written whole or not at all (`#39`):** A render that failed part way could leave a cut
+  file in place of the old one. The file is now written beside its target and moved into place.
+- **Base64 files of the MCP `render` tool (`#39`):** Text that is cut off or has padding within was
+  read as a shorter file; it is now refused.
 
 ## [1.1.1]
 

@@ -6,8 +6,8 @@
 - `cargo-deny`
 - Python `3.11+`
 - Docker images for refreshing formal records (not required for offline `scripts/gate`):
-  - `ghcr.io/tauten-dev/tauten-cli:v2.2.0`
-  - `ghcr.io/tauten-dev/tauten-lean:v2.2.0`
+  - `ghcr.io/tauten-dev/tauten-cli:v2.3.0`
+  - `ghcr.io/tauten-dev/tauten-lean:v2.3.0`
   - `tympan-bounded:v1`
 
 ## Local gate

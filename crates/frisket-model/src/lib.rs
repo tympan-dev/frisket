@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod ast;
+pub mod base64;
 pub mod deck;
 pub mod diag;
 pub mod layout;

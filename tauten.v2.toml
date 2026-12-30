@@ -1,4 +1,4 @@
-# tauten 2.2.0 configuration for the Frisket workspace.
+# tauten 2.3.0 configuration for the Frisket workspace.
 #
 # All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
 # locked to `effects = []`. Stage crates are forbidden from depending on one
@@ -119,3 +119,39 @@ max_struct_fields = 15
 max_enum_variants = 12
 max_inherent_methods = 12
 deny_panics = true
+
+# What `scripts/tauten-check advise` would have moved or proved, and why it stays. All of it is the
+# edge crate: it takes words apart, calls the engine and prints. The work itself is in library
+# crates, which are locked to no effects.
+
+[advise.accepted."frisket::mcp::serve"]
+rule = "ADV-PURE-LEAN"
+reason = "it reads standard input and answers on standard output"
+
+[advise.accepted."frisket::print_report"]
+rule = "ADV-PURE-LEAN"
+reason = "it prints"
+
+[advise.accepted."frisket::mcp::handle_line"]
+rule = "ADV-PURE-LEAN"
+reason = "JSON-RPC dispatch over the engine's functions"
+
+[advise.accepted."frisket::mcp::call_check"]
+rule = "ADV-PURE-LEAN"
+reason = "takes the arguments of a tool call and calls the engine"
+
+[advise.accepted."frisket::mcp::call_reconcile"]
+rule = "ADV-PURE-LEAN"
+reason = "takes the arguments of a tool call and calls the engine"
+
+[advise.accepted."frisket::mcp_render::call_render"]
+rule = "ADV-PURE-LEAN"
+reason = "takes the arguments of a tool call and calls the engine"
+
+[advise.accepted."frisket::mcp_render::assets_from_args"]
+rule = "ADV-PURE-LEAN"
+reason = "takes the arguments of a tool call apart"
+
+[advise.accepted."frisket::parse_output_flag"]
+rule = "ADV-PURE-LEAN"
+reason = "takes the command line apart"
