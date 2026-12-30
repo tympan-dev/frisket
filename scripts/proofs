@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Proof gate for Frisket (tauten 2.3 / v2.3.0), in ghcr.io/tauten-dev/tauten-lean:v2.3.0.
+# Proof gate for Frisket (tauten 2.4 / v2.4.0), in ghcr.io/tauten-dev/tauten-lean:v2.4.0.
 #
 #   scripts/proofs            run Lean 4 + Charon/Aeneas + calibration and record proofs/claims.json
 #   scripts/proofs extract    translation only: does frisket-kernel translate with 0 axioms?
@@ -8,8 +8,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-IMAGE="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.3.0}"
-TAUTEN_VERSION="2.3.0"
+IMAGE="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.4.0}"
+TAUTEN_VERSION="2.4.0"
 export TAUTEN_PROOFS_CPUS="${TAUTEN_PROOFS_CPUS:-4}"
 export TAUTEN_PROOFS_MEMORY="${TAUTEN_PROOFS_MEMORY:-8g}"
 export TAUTEN_PROOFS_CPU_SHARES="${TAUTEN_PROOFS_CPU_SHARES:-256}"

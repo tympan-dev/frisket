@@ -10,7 +10,7 @@ step "dependency policy (offline)"; cargo deny --offline check
 step "fmt";                         cargo fmt --all -- --check
 step "clippy";                      cargo clippy --workspace --all-targets --locked -- -D warnings
 step "tests";                       cargo test --workspace --locked
-step "tauten 2.3 check, structure, effects lock, and unsafe audit"
+step "tauten 2.4 check, structure, effects lock, and unsafe audit"
 scripts/tauten-check check
 scripts/tauten-check effects --lock
 scripts/tauten-check audit

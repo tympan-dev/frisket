@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end proof gate for Frisket (tauten 2.3 / v2.3.0):
+# End-to-end proof gate for Frisket (tauten 2.4 / v2.4.0):
 # 1. Charon + Aeneas extraction of crates/frisket-kernel with -abort-on-error
 #    and zero-drift check against proofs/Extracted/.
 # 2. `lake build TautenMachine.Calibrate Extracted Proofs Audit` (full axiom

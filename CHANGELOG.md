@@ -4,12 +4,17 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+## [1.2.0]
+
 ### Changed
 
-- **Tauten `v2.3.0` (`#39`):** The shapes of the frontmatter and of the `frisket fix --format json`
+- **Tauten `v2.4.0` (`#39`):** The shapes of the frontmatter and of the `frisket fix --format json`
   result are locked, and no file access is possible outside startup.
 - **Line spacing in a Docs patch (`#39`):** `line_spacing_pct` is from 1 to 1000; a patch with
   another value is refused when it is read. The JSON is otherwise unchanged.
+- **Tympan `v0.12.0` (`#39`):** Embedded figures with a `subtitle` have their full canvas, so they
+  are a little higher; bar charts and panels under a title keep their gridlines over a band.
+  Figures use what Tympan has added since `v0.10.0`.
 
 ### Fixed
 

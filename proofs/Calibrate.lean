@@ -5,7 +5,7 @@ import TautenMachine.Calibrate
 # In-Lean proof calibration (tauten 2.0)
 
 Single-session kernel-replayed calibration of `frisket-kernel` functions and their theorems
-via `TautenMachine.Calibrate` (`v2.3.0`).
+via `TautenMachine.Calibrate` (`v2.4.0`).
 -/
 
 open Tauten.Calibrate

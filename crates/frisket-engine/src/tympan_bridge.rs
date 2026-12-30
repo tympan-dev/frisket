@@ -43,7 +43,7 @@ pub(crate) fn compile_tympan_assets(assets: &AssetMap, theme: &str) -> CompiledT
         };
         let (outcome, checked) = run_drawing(src_path, toml_bytes, None, &NoData, &vec_opts);
         if !outcome.report.ok() {
-            for d in outcome.report.diagnostics() {
+            for d in &outcome.report.findings().diagnostics {
                 if d.blocks {
                     diagnostics.push(Diagnostic {
                         code: "F003".to_owned(),

@@ -106,8 +106,8 @@ pub fn resolve_deck_kit(
 fn apply_dark_palette(kit: &mut KitSpec) {
     // Share Tympan's APCA-verified dark theme paper/ink/roles directly when available.
     if let Ok(tkit) = tympan_kit::builtin("dark") {
-        let p = tkit.paper;
-        let i = tkit.ink;
+        let p = tkit.palette.paper;
+        let i = tkit.palette.ink;
         kit.palette = KitPalette {
             paper_hex: format!("#{:02x}{:02x}{:02x}", p.r, p.g, p.b),
             accent_hex: "#6ea8fe".to_owned(),

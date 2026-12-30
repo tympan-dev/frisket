@@ -64,7 +64,7 @@ pub(crate) fn draw_tympan_vector(
     let ox = fx0 + (fw - drawn_w) * 0.5;
     let top = fbot + fh - (fh - drawn_h) * 0.5;
     let xf = Xform { x0: ox, top, scale };
-    let fonts = Fonts::new(&vec_fig.kit.fonts);
+    let fonts = Fonts::new(&vec_fig.kit.typography.fonts);
 
     content.save_state();
     // Clip strictly to the kernel-validated figure rectangle so no vector mark can escape.

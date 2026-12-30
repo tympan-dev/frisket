@@ -25,7 +25,7 @@ This repository is `tympan-dev/frisket`, companion document typesetter to `tympa
 
 ## Tauten: what to reach for
 
-`scripts/tauten-check check` enforces these (tauten 2.3). When you write or change Rust here:
+`scripts/tauten-check check` enforces these (tauten 2.4). When you write or change Rust here:
 
 | When you are writing | Reach for | Enforced by |
 |---|---|---|
