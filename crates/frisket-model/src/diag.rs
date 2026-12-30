@@ -66,6 +66,7 @@ pub struct AppliedFix {
 }
 
 /// Result of running the bounded tried-fix loop (`frisket fix`).
+#[tauten::persisted]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct FixOutcome {
     pub fixed_source: String,

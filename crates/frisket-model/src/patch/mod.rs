@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 
 pub use docs::{
     DocImageOp, DocParaStyle, DocStyledRun, DocTableCellSpec, DocTextOp, DocTextStyle,
-    ImageTargetSlot, LiveCellPara, LiveComment, LiveDocBlock, LiveInlineImage, LiveSnapshot,
-    LiveTabMeta, LiveTableCell, NewTableSpec, PATCH_SCHEMA, PATCH_SCHEMA_V2, PatchBundle, PatchOp,
-    SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_V2, TableStructAction,
+    ImageTargetSlot, LineSpacingPct, LiveCellPara, LiveComment, LiveDocBlock, LiveInlineImage,
+    LiveSnapshot, LiveTabMeta, LiveTableCell, NewTableSpec, PATCH_SCHEMA, PATCH_SCHEMA_V2,
+    PatchBundle, PatchOp, SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_V2, TableStructAction,
 };
 pub use slides::{
     LiveSlideCell, LiveSlideElement, LiveSlideSnapshot, SLIDE_PATCH_SCHEMA, SLIDE_PATCH_SCHEMA_V2,

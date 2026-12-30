@@ -20,6 +20,9 @@ use crate::inline::parse_inlines;
 /// Maximum admitted source size (4 MiB).
 pub const MAX_SOURCE_BYTES: usize = 4 * 1024 * 1024;
 
+/// The keys an author may write in the frontmatter. The shape is locked: a change to it is a
+/// change to the source language (`docs/spec/grammar.ebnf`).
+#[tauten::persisted]
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RawFrontmatter {

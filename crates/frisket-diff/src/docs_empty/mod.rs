@@ -16,8 +16,8 @@ use frisket_kernel::patch::{
 use frisket_model::diag::{Diagnostic, Severity};
 use frisket_model::layout::{AssetMap, KitSpec, PlacedDoc};
 use frisket_model::patch::{
-    DocImageOp, DocParaStyle, DocStyledRun, DocTextOp, EncodedBlob, ImageTargetSlot, NewTableSpec,
-    PATCH_SCHEMA_V2, PatchBundle,
+    DocImageOp, DocParaStyle, DocStyledRun, DocTextOp, EncodedBlob, ImageTargetSlot,
+    LineSpacingPct, NewTableSpec, PATCH_SCHEMA_V2, PatchBundle,
 };
 use frisket_model::sha256::{format_fig_tag, sha256_hex};
 
@@ -237,7 +237,7 @@ fn check_slot_safe(slot: &ImageTargetSlot, children: u32, w: i32, h: i32) -> boo
 pub(super) fn spacer_para(kit: &KitSpec) -> EmittedElement {
     let mut p = normal_para_style(kit);
     p.space_below_pt_x10 = 0;
-    p.line_spacing_pct = 50;
+    p.line_spacing_pct = LineSpacingPct::lit::<50>();
     EmittedElement::Para {
         text: String::new(),
         para_style: p,

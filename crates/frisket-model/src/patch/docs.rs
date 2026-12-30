@@ -168,6 +168,11 @@ pub struct DocTextStyle {
     pub is_code: bool,
 }
 
+/// Line spacing in percent of normal (100). Never 0, which the sidebar script would silently read
+/// as "not given" and replace with its own default.
+#[tauten::refined(value >= 1 && value <= 1000, serde)]
+pub struct LineSpacingPct(u32);
+
 /// Explicit paragraph style emitted for Docs API `updateParagraphStyle`.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct DocParaStyle {
@@ -175,7 +180,7 @@ pub struct DocParaStyle {
     pub alignment: String,
     pub space_above_pt_x10: u32,
     pub space_below_pt_x10: u32,
-    pub line_spacing_pct: u32,
+    pub line_spacing_pct: LineSpacingPct,
     pub keep_with_next: bool,
     pub keep_lines_together: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -342,4 +347,19 @@ pub struct PatchBundle {
     pub blobs: BTreeMap<String, EncodedBlob>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_body_children: Option<u32>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_spacing_is_a_plain_number_that_is_never_zero() {
+        let json = serde_json::to_string(&LineSpacingPct::lit::<128>()).unwrap();
+        assert_eq!(json, "128");
+        let read = |text: &str| serde_json::from_str::<LineSpacingPct>(text);
+        assert_eq!(read("50").unwrap().get(), 50);
+        assert!(read("0").is_err());
+        assert!(read("1001").is_err());
+    }
 }

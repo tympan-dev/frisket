@@ -12,3 +12,6 @@ publish.workspace = true
 frisket-kernel = { workspace = true }
 serde = { workspace = true }
 tauten = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

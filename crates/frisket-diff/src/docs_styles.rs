@@ -2,7 +2,7 @@
 
 use frisket_kernel::SUB_PER_PT;
 use frisket_model::layout::{KitSpec, PlacedLine, RunStyle};
-use frisket_model::patch::{DocParaStyle, DocStyledRun, DocTextStyle};
+use frisket_model::patch::{DocParaStyle, DocStyledRun, DocTextStyle, LineSpacingPct};
 
 use crate::myers::utf16_len;
 
@@ -46,7 +46,7 @@ pub fn normal_para_style(kit: &KitSpec) -> DocParaStyle {
         alignment: "START".to_owned(),
         space_above_pt_x10: 0,
         space_below_pt_x10: sub_to_pt_x10(kit.scale.para_gap_sub).max(60),
-        line_spacing_pct: 128,
+        line_spacing_pct: LineSpacingPct::lit::<128>(),
         keep_with_next: false,
         keep_lines_together: false,
         border_bottom_hex: None,

@@ -1,6 +1,359 @@
 {
   "format_version": 1,
   "shapes": {
+    "frisket_model::diag::FixOutcome": {
+      "sha256": "9513e4155a2d9cf2a55008fdf664dbaccf2a325a0aa4cd912530ac0df5f5a6d0",
+      "covered_adts": {
+        "frisket_model::diag::AppliedFix": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "AppliedFix",
+              "fields": [
+                {
+                  "name": "round",
+                  "ty": "usize"
+                },
+                {
+                  "name": "code",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "description",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "span",
+                  "ty": "span::Span",
+                  "adt_paths": [
+                    "frisket_model::span::Span"
+                  ]
+                },
+                {
+                  "name": "replacement",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::diag::Diagnostic": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Diagnostic",
+              "fields": [
+                {
+                  "name": "code",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "severity",
+                  "ty": "diag::Severity",
+                  "adt_paths": [
+                    "frisket_model::diag::Severity"
+                  ]
+                },
+                {
+                  "name": "message",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "span",
+                  "ty": "std::option::Option<span::Span>",
+                  "adt_paths": [
+                    "frisket_model::span::Span",
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "fixes",
+                  "ty": "std::vec::Vec<diag::Fix>",
+                  "adt_paths": [
+                    "frisket_model::diag::Fix",
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::diag::Fix": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Fix",
+              "fields": [
+                {
+                  "name": "description",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "span",
+                  "ty": "span::Span",
+                  "adt_paths": [
+                    "frisket_model::span::Span"
+                  ]
+                },
+                {
+                  "name": "replacement",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::diag::FixOutcome": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "FixOutcome",
+              "fields": [
+                {
+                  "name": "fixed_source",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "changed",
+                  "ty": "bool"
+                },
+                {
+                  "name": "rounds",
+                  "ty": "usize"
+                },
+                {
+                  "name": "applied",
+                  "ty": "std::vec::Vec<diag::AppliedFix>",
+                  "adt_paths": [
+                    "frisket_model::diag::AppliedFix",
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "report",
+                  "ty": "diag::Report",
+                  "adt_paths": [
+                    "frisket_model::diag::Report"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::diag::ReadingPage": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ReadingPage",
+              "fields": [
+                {
+                  "name": "page",
+                  "ty": "u32"
+                },
+                {
+                  "name": "fill_percent",
+                  "ty": "u8"
+                },
+                {
+                  "name": "summary",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::diag::Report": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Report",
+              "fields": [
+                {
+                  "name": "schema",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "ok",
+                  "ty": "bool"
+                },
+                {
+                  "name": "kit",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "pages",
+                  "ty": "u32"
+                },
+                {
+                  "name": "errors",
+                  "ty": "usize"
+                },
+                {
+                  "name": "warnings",
+                  "ty": "usize"
+                },
+                {
+                  "name": "reading",
+                  "ty": "std::vec::Vec<diag::ReadingPage>",
+                  "adt_paths": [
+                    "frisket_model::diag::ReadingPage",
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "diagnostics",
+                  "ty": "std::vec::Vec<diag::Diagnostic>",
+                  "adt_paths": [
+                    "frisket_model::diag::Diagnostic",
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "changes",
+                  "ty": "std::option::Option<diag::StructuralChanges>",
+                  "adt_paths": [
+                    "frisket_model::diag::StructuralChanges",
+                    "std::option::Option"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::diag::Severity": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Error",
+              "fields": []
+            },
+            {
+              "name": "Warning",
+              "fields": []
+            },
+            {
+              "name": "Info",
+              "fields": []
+            }
+          ]
+        },
+        "frisket_model::diag::StructuralChanges": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "StructuralChanges",
+              "fields": [
+                {
+                  "name": "before_name",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "pages_before",
+                  "ty": "u32"
+                },
+                {
+                  "name": "pages_after",
+                  "ty": "u32"
+                },
+                {
+                  "name": "errors_delta",
+                  "ty": "i64"
+                },
+                {
+                  "name": "warnings_delta",
+                  "ty": "i64"
+                },
+                {
+                  "name": "blocks_changed",
+                  "ty": "usize"
+                },
+                {
+                  "name": "blocks_added",
+                  "ty": "usize"
+                },
+                {
+                  "name": "blocks_removed",
+                  "ty": "usize"
+                },
+                {
+                  "name": "summary",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::span::Span": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "Span",
+              "fields": [
+                {
+                  "name": "lo",
+                  "ty": "u32"
+                },
+                {
+                  "name": "hi",
+                  "ty": "u32"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::option::Option",
+        "std::string::String",
+        "std::vec::Vec"
+      ]
+    },
     "frisket_model::diag::Report": {
       "sha256": "d8b492d71a95d6b233e380c7a485c378ccb1c2a02915bc979225d4aa0172ad7e",
       "covered_adts": {
@@ -783,7 +1136,7 @@
       ]
     },
     "frisket_model::patch::docs::PatchBundle": {
-      "sha256": "1cfaefc7b053d891ae22aad6a975c8d8b073861f2973a0ce4beb0703106ead25",
+      "sha256": "9f11f3125e76852949b339bc4441916a89cfbee833516bc2e8bfd7d6e486fcdc",
       "covered_adts": {
         "frisket_model::patch::EncodedBlob": {
           "kind": "struct",
@@ -896,7 +1249,10 @@
                 },
                 {
                   "name": "line_spacing_pct",
-                  "ty": "u32"
+                  "ty": "patch::docs::LineSpacingPct",
+                  "adt_paths": [
+                    "frisket_model::patch::docs::LineSpacingPct"
+                  ]
                 },
                 {
                   "name": "keep_with_next",
@@ -1262,6 +1618,20 @@
                 {
                   "name": "replace_existing",
                   "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::patch::docs::LineSpacingPct": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "LineSpacingPct",
+              "fields": [
+                {
+                  "name": "0",
+                  "ty": "u32"
                 }
               ]
             }
@@ -2189,6 +2559,136 @@
         "std::collections::BTreeMap",
         "std::string::String",
         "std::vec::Vec"
+      ]
+    },
+    "frisket_source::parse::RawFrontmatter": {
+      "sha256": "cc7df9b6187f942b7acf250f970787f07863b9dd99d2f9b2e928a20168479d21",
+      "covered_adts": {
+        "frisket_model::ast::PageSize": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "Letter",
+              "fields": []
+            },
+            {
+              "name": "A4",
+              "fields": []
+            },
+            {
+              "name": "Wide",
+              "fields": []
+            },
+            {
+              "name": "Pageless",
+              "fields": []
+            }
+          ]
+        },
+        "frisket_source::parse::RawFrontmatter": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "RawFrontmatter",
+              "fields": [
+                {
+                  "name": "title",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "subtitle",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "kit",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "page",
+                  "ty": "std::option::Option<frisket_model::ast::PageSize>",
+                  "adt_paths": [
+                    "frisket_model::ast::PageSize",
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "kind",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "theme",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "slide_size",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "columns",
+                  "ty": "std::option::Option<u8>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "numbering",
+                  "ty": "std::option::Option<bool>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                },
+                {
+                  "name": "cite",
+                  "ty": "std::collections::BTreeMap<std::string::String, std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "meta",
+                  "ty": "std::collections::BTreeMap<std::string::String, std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::collections::BTreeMap",
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::collections::BTreeMap",
+        "std::option::Option",
+        "std::string::String"
       ]
     }
   }

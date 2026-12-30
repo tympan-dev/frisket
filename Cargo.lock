@@ -100,7 +100,7 @@ dependencies = [
  "frisket-kernel",
  "frisket-model",
  "serde_json",
- "tauten",
+ "tauten 2.2.0",
 ]
 
 [[package]]
@@ -130,7 +130,7 @@ dependencies = [
  "frisket-source",
  "png",
  "serde_json",
- "tauten",
+ "tauten 2.2.0",
  "tympan-engine",
  "tympan-model",
 ]
@@ -226,7 +226,8 @@ version = "1.1.1"
 dependencies = [
  "frisket-kernel",
  "serde",
- "tauten",
+ "serde_json",
+ "tauten 2.2.0",
 ]
 
 [[package]]
@@ -236,6 +237,7 @@ dependencies = [
  "frisket-kernel",
  "frisket-model",
  "serde",
+ "tauten 2.2.0",
  "toml",
 ]
 
@@ -520,8 +522,18 @@ version = "2.1.0"
 source = "git+https://github.com/tauten-dev/tauten?tag=v2.1.0#326de2384e0cb9b8953f70dbaa9b3bc09eee6efa"
 dependencies = [
  "serde",
- "tauten-macros",
- "tauten-pool-kernel",
+ "tauten-macros 2.1.0",
+ "tauten-pool-kernel 2.1.0",
+]
+
+[[package]]
+name = "tauten"
+version = "2.2.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.2.0#e236a4cc6bd59389a1b0f604e906f06e2c4b44f2"
+dependencies = [
+ "serde",
+ "tauten-macros 2.2.0",
+ "tauten-pool-kernel 2.2.0",
 ]
 
 [[package]]
@@ -535,9 +547,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauten-macros"
+version = "2.2.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.2.0#e236a4cc6bd59389a1b0f604e906f06e2c4b44f2"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "tauten-pool-kernel"
 version = "2.1.0"
 source = "git+https://github.com/tauten-dev/tauten?tag=v2.1.0#326de2384e0cb9b8953f70dbaa9b3bc09eee6efa"
+
+[[package]]
+name = "tauten-pool-kernel"
+version = "2.2.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.2.0#e236a4cc6bd59389a1b0f604e906f06e2c4b44f2"
 
 [[package]]
 name = "toml"
@@ -583,7 +610,7 @@ name = "tympan-arrange"
 version = "0.10.0"
 source = "git+https://github.com/tympan-dev/tympan?tag=v0.10.0#0264312f82bb633da5c0b02997bc003a7ec457ca"
 dependencies = [
- "tauten",
+ "tauten 2.1.0",
  "tympan-model",
 ]
 
@@ -603,7 +630,7 @@ source = "git+https://github.com/tympan-dev/tympan?tag=v0.10.0#0264312f82bb633da
 dependencies = [
  "serde",
  "serde_json",
- "tauten",
+ "tauten 2.1.0",
  "tympan-arrange",
  "tympan-chart",
  "tympan-export",
@@ -648,7 +675,7 @@ name = "tympan-layout"
 version = "0.10.0"
 source = "git+https://github.com/tympan-dev/tympan?tag=v0.10.0#0264312f82bb633da5c0b02997bc003a7ec457ca"
 dependencies = [
- "tauten",
+ "tauten 2.1.0",
  "tympan-kernel",
  "tympan-model",
 ]
@@ -659,7 +686,7 @@ version = "0.10.0"
 source = "git+https://github.com/tympan-dev/tympan?tag=v0.10.0#0264312f82bb633da5c0b02997bc003a7ec457ca"
 dependencies = [
  "serde",
- "tauten",
+ "tauten 2.1.0",
  "tympan-kernel",
 ]
 
@@ -679,7 +706,7 @@ source = "git+https://github.com/tympan-dev/tympan?tag=v0.10.0#0264312f82bb633da
 dependencies = [
  "serde",
  "serde_json",
- "tauten",
+ "tauten 2.1.0",
  "toml",
  "toml_parser",
  "tympan-model",
