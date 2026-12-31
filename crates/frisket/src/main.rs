@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use frisket_engine::{
-    GUIDE, GUIDE_SLIDES, HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets,
-    check_source_with_assets, collect_asset_paths, fix_source, format_source, is_deck_source,
+    HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets, check_source_with_assets,
+    collect_asset_paths, fix_source, format_source, guide_topic, is_deck_source,
     reconcile_doc_empty, reconcile_snapshot_json_for_tab, render_deck_html_with_assets,
     render_deck_pdf_with_assets, render_deck_pptx_with_assets, render_source_docx_with_assets,
     render_source_html_with_assets, render_source_html_workbench, render_source_pdf_with_assets,
@@ -35,14 +35,7 @@ fn main() -> ExitCode {
     }
 
     match args[0].as_str() {
-        "guide" => {
-            if args.get(1).is_some_and(|s| s == "slides") {
-                print!("{GUIDE_SLIDES}");
-            } else {
-                print!("{GUIDE}");
-            }
-            ExitCode::SUCCESS
-        }
+        "guide" => cmd_guide(args.get(1).map_or("", String::as_str)),
         "check" => cmd_check(&args[1..]),
         "fix" => cmd_fix(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
@@ -57,6 +50,15 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn cmd_guide(topic: &str) -> ExitCode {
+    let Some(text) = guide_topic(topic) else {
+        eprintln!("frisket: unknown guide topic `{topic}`; try `slides` or `blocks`");
+        return ExitCode::from(2);
+    };
+    print!("{text}");
+    ExitCode::SUCCESS
 }
 
 #[tauten::startup]
@@ -419,7 +421,7 @@ fn print_report(path: &str, src: &str, report: &Report, format: &str) {
 
 fn print_usage() {
     println!("frisket — formally verified document typesetter for agents");
-    println!("  frisket guide [slides]");
+    println!("  frisket guide [slides|blocks]");
     println!("  frisket check <file.md> [--before <old.md>] [--format json|text]");
     println!("  frisket fix <file.md> [--in-place] [--format json|text]");
     println!("  frisket fmt <file.md> [--check]");

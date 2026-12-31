@@ -144,3 +144,21 @@ fn a_formula_that_cannot_be_set_is_refused_with_its_place() {
     let src = doc(&format!("$$\n{long}b\n$$\n"));
     refused(&check_source(&src).1, "L014", &src, "$$");
 }
+
+/// `#55`: a checklist and a definition list are answered with what to write instead.
+#[test]
+fn a_checklist_and_a_definition_list_are_refused() {
+    for (body, at) in [("- [ ] Bail the boat\n", "[ ]"), ("- [x] Bail\n", "[x]")] {
+        let src = doc(body);
+        refused(&check_source(&src).1, "S017", &src, at);
+    }
+    let src = doc("Scupper\n: a drain in the deck\n");
+    refused(&check_source(&src).1, "S017", &src, ": a drain");
+}
+
+/// An attribute's words are set like the text: `~` is not printed.
+#[test]
+fn a_tilde_in_a_title_is_a_space() {
+    let text = set(&doc("::: callout { title = \"In 5~min\" }\nSoon.\n:::\n"));
+    assert!(text.contains("In 5 min"), "{text}");
+}

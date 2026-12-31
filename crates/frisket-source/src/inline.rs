@@ -195,6 +195,15 @@ fn parse_bracket(
         ));
         return (None, end);
     }
+    if i == 0 && is_checkbox(text) {
+        diags.push(err(
+            "S017",
+            "checklists are not set; write `- To do: ...` or `- Done: ...`, or a table with a status badge",
+            Some(span_from(base_offset, base_offset + 3)),
+            Vec::new(),
+        ));
+        return (None, 3);
+    }
     if let Some(close_br) = text[i + 1..].find(']') {
         let after_idx = i + 1 + close_br + 1;
         let inner = &text[i + 1..i + 1 + close_br];
@@ -240,6 +249,14 @@ fn parse_bracket(
         }],
     ));
     (None, i + 1)
+}
+
+/// `[ ]` or `[x]` standing before words.
+fn is_checkbox(text: &str) -> bool {
+    ["[ ]", "[x]", "[X]"].iter().any(|mark| {
+        text.strip_prefix(mark)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    })
 }
 
 fn parse_cross_ref(s: &str) -> Option<(RefNamespace, String, usize)> {

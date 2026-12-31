@@ -36,7 +36,7 @@ pub use deck_pipe::{
     render_deck_pdf_with_assets, render_deck_pptx_with_assets,
 };
 pub use fix::{HARD_MAX_ROUNDS, fix_source};
-pub use guide::{GUIDE, GUIDE_SLIDES};
+pub use guide::{GUIDE, GUIDE_BLOCKS, GUIDE_SLIDES, guide_topic};
 pub use reconcile::{
     reconcile_doc_empty, reconcile_doc_snapshot, reconcile_doc_snapshot_for_tab,
     reconcile_slide_snapshot, reconcile_snapshot_json, reconcile_snapshot_json_for_tab,
@@ -351,27 +351,6 @@ pub fn diff_against_live(live: &LiveSnapshot, target_text: &str) -> (PatchBundle
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn guide_example_compiles_to_deterministic_pdf_and_html() {
-        let start = GUIDE.find("+++\n").expect("frontmatter start in GUIDE");
-        let end = GUIDE
-            .find("\n## Google Docs Live Sync")
-            .expect("live sync heading in GUIDE");
-        let example = &GUIDE[start..end];
-
-        let (pdf1, rep1) = render_source_pdf_with_assets(example, &AssetMap::default());
-        let (pdf2, _) = render_source_pdf_with_assets(example, &AssetMap::default());
-        assert!(rep1.ok, "GUIDE failed check: {:#?}", rep1.diagnostics);
-        let pdf1 = pdf1.expect("PDF bytes");
-        let pdf2 = pdf2.expect("PDF bytes 2");
-        assert!(pdf1.starts_with(b"%PDF-1.7"), "expected PDF 1.7 header");
-        assert_eq!(pdf1, pdf2, "PDF output must be byte-for-byte deterministic");
-
-        let (html, rep_h) = render_source_html(example);
-        assert!(rep_h.ok);
-        assert!(html.expect("HTML").contains("copyHunk"));
-    }
 
     #[test]
     fn rejects_non_canonical_color_word_with_fix() {

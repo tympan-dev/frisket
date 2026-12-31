@@ -393,6 +393,14 @@ pub(crate) fn parse_paragraph(
     while *pos < lines.len() {
         let cur = lines[*pos];
         let t = cur.text.trim();
+        if cur.text.starts_with(": ") {
+            diags.push(err(
+                "S017",
+                "definition lists are not set; write `**Term.** meaning`, or a two-column table",
+                Some(line_span(cur)),
+                Vec::new(),
+            ));
+        }
         if t.is_empty()
             || (stop_on_close_dir && t == ":::")
             || starts_block(cur.text)

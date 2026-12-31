@@ -6,6 +6,11 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ### Added
 
+- **A guide that covers the language (`#55`):** `frisket guide blocks` lists every kind of block and
+  attribute, and every example of the three guides is checked and rendered by a test. A checklist, a
+  definition list or an unknown guide topic is answered with what to write instead. `~` in a title,
+  caption or metric is a space, no longer printed, and a title slide's accent bar no longer crosses
+  its title in PDF.
 - **Displayed formulas are typeset (`#50`):** A `$$` block was printed as typewriter source. It is set
   as mathematics (the LaTeX subset of `tympan guide math`) in every output, with its number beside
   it; a formula that cannot be set is refused (`F004`), as is one wider than the column (`L014`).
