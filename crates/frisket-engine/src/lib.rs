@@ -363,6 +363,75 @@ pub fn diff_against_live(live: &LiveSnapshot, target_text: &str) -> (PatchBundle
 #[cfg(test)]
 mod tests {
     use super::*;
+    use frisket_model::layout::PlacedKind;
+
+    #[test]
+    fn widow_orphan_at_page_end() {
+        // One word per line. The opening paragraph leaves exactly `room` lines.
+        let (doc, _) = parse_document("Clouds gather slowly.\n\nSpring summer autumn winter.");
+        let doc = doc.unwrap();
+        let (mut kit, _) = resolve_kit("frisket", doc.frontmatter.page);
+        kit.page.width_sub = 2 * kit.page.margin_x_sub + frisket_kernel::pt_to_sub(42);
+        let leading = kit.scale.body_leading_sub;
+        for (room, expected) in [
+            (1, &[(2, 4)][..]), // No orphan on the first page.
+            (2, &[(1, 2), (2, 2)][..]),
+            (3, &[(1, 2), (2, 2)][..]), // Back up a line to avoid a widow.
+            (4, &[(1, 4)][..]),
+        ] {
+            kit.page.height_sub =
+                2 * kit.page.margin_y_sub + (3 + room) * leading + kit.scale.para_gap_sub;
+            let (placed, _, diags) =
+                layout_document(&doc, &kit, layout_fonts_for(&kit), &AssetMap::default());
+            assert!(diags.is_empty(), "{diags:?}");
+            let mut parts = Vec::new();
+            let mut text = Vec::new();
+            for block in &placed.blocks[1..] {
+                let PlacedKind::Paragraph { lines } = &block.kind else {
+                    panic!("expected paragraph");
+                };
+                parts.push((block.page, lines.len()));
+                assert_eq!(block.rect.y1 - block.rect.y0, lines.len() as i32 * leading);
+                for (i, line) in lines.iter().enumerate() {
+                    assert_eq!(
+                        line.y_baseline_sub,
+                        kit.scale.body_size_sub + i as i32 * leading
+                    );
+                    text.push(line.text.as_str());
+                }
+            }
+            assert_eq!(parts, expected, "room for {room} lines");
+            assert_eq!(text, ["Spring", "summer", "autumn", "winter."]);
+        }
+    }
+
+    #[test]
+    fn paragraph_continues_across_columns_and_pages() {
+        let (doc, _) = parse_document(
+            "+++\ncolumns = 2\n+++\n\nSpring summer autumn winter spring summer autumn.\n\nClouds",
+        );
+        let doc = doc.unwrap();
+        let (mut kit, _) = resolve_kit("frisket", doc.frontmatter.page);
+        // Three lines per column, plus room for a gap before the next paragraph.
+        let leading = kit.scale.body_leading_sub;
+        let gap = kit.scale.para_gap_sub;
+        kit.page.width_sub = 2 * kit.page.margin_x_sub + frisket_kernel::pt_to_sub(42 * 2 + 18);
+        kit.page.height_sub = 2 * kit.page.margin_y_sub + 3 * leading + gap;
+        let (placed, _, diags) =
+            layout_document(&doc, &kit, layout_fonts_for(&kit), &AssetMap::default());
+        assert!(diags.is_empty(), "{diags:?}");
+        let [left, right, last, next] = placed.blocks.as_slice() else {
+            panic!("expected three fragments and a following paragraph");
+        };
+        assert_eq!((left.page, right.page, last.page, next.page), (1, 1, 2, 2));
+        assert!(left.rect.x1 < right.rect.x0);
+        assert_eq!(last.rect.x0, left.rect.x0);
+        for (part, count) in [(left, 3), (right, 2), (last, 2)] {
+            assert_eq!(part.rect.y0, kit.page.margin_y_sub);
+            assert_eq!(part.rect.y1 - part.rect.y0, count * leading);
+        }
+        assert_eq!(next.rect.y0, last.rect.y1 + gap);
+    }
 
     #[test]
     fn guide_example_compiles_to_deterministic_pdf_and_html() {

@@ -26,7 +26,7 @@ use frisket_model::span::BoxRect;
 
 pub use deck::layout_deck;
 
-use crate::blocks::{Counters, measure_block};
+use crate::blocks::{Counters, MeasuredBlock, measure_block};
 use crate::measure::{FontBundle, Measurer};
 use crate::microtype::typeset_prose;
 use crate::refs::RefLabels;
@@ -100,57 +100,52 @@ pub fn layout_document(
             assets,
             &mut diags,
         );
-        let prev_page = page;
-        advance_cursor_for_block(
-            &mb,
-            idx + 1 < doc.blocks.len(),
-            active_bounds,
-            kit,
-            &mut page,
-            &mut cursor_y,
-        );
-        if two_col && page > prev_page && col == 0 {
-            // Move into right column of the same page before starting a new page.
-            page = prev_page;
-            col = 1;
-            cursor_y = if page == 1 {
-                page1_top_y
-            } else {
-                page_bounds.y0
-            };
-        } else if two_col && page > prev_page {
-            col = 0;
-        }
-        let col_bounds = column_bounds(page_bounds, col, col_w, col_gutter, two_col);
-
-        let rect = Rect {
-            x0: col_bounds.x0,
-            y0: cursor_y,
-            x1: col_bounds.x1,
-            y1: cursor_y.saturating_add(mb.height),
+        let lookahead = if mb.keep_with_next && idx + 1 < doc.blocks.len() {
+            pt_to_sub(48)
+        } else {
+            0
         };
-        if !two_col {
-            validate_placed_rect(&placed, page, rect, block.span, col_bounds, &mut diags);
-        }
+        loop {
+            let bounds = column_bounds(page_bounds, col, col_w, col_gutter, two_col);
+            let top = if cursor_y > bounds.y0 {
+                cursor_y.saturating_add(mb.space_before)
+            } else {
+                cursor_y
+            };
+            let available = bounds.y1.saturating_sub(top).saturating_sub(lookahead);
+            let fits = mb.height <= available;
+            let rest = if fits {
+                None
+            } else {
+                split_paragraph(&mut mb, available, kit.scale.body_leading_sub)
+            };
 
-        if let PlacedKind::Figure { img_rect, .. } = &mut mb.kind {
-            let h = img_rect.y1 - img_rect.y0;
-            img_rect.y0 = rect.y0;
-            img_rect.y1 = rect.y0.saturating_add(h);
-        } else if let PlacedKind::FigureGrid { items, .. } = &mut mb.kind {
-            for item in items {
-                item.img_rect.y0 = rect.y0.saturating_add(item.img_rect.y0);
-                item.img_rect.y1 = rect.y0.saturating_add(item.img_rect.y1);
+            // Place oversized atomic blocks once on an empty page so validation can report them.
+            if fits || rest.is_some() || cursor_y <= bounds.y0 {
+                let rect = Rect {
+                    y0: top,
+                    y1: top.saturating_add(mb.height),
+                    ..bounds
+                };
+                if !two_col {
+                    validate_placed_rect(&placed, page, rect, block.span, bounds, &mut diags);
+                }
+                cursor_y = rect.y1.saturating_add(mb.space_after);
+                placed.push(place_block(mb, page, rect));
+                let Some(tail) = rest else { break };
+                mb = tail;
+            }
+
+            // Advance either the unbroken block or the remaining paragraph lines.
+            if two_col && col == 0 {
+                col = 1;
+                cursor_y = if page == 1 { page1_top_y } else { bounds.y0 };
+            } else {
+                page = page.saturating_add(1);
+                col = 0;
+                cursor_y = bounds.y0;
             }
         }
-
-        placed.push(PlacedBlock {
-            page,
-            rect: BoxRect::from(rect),
-            keep_with_next: mb.keep_with_next,
-            kind: mb.kind,
-        });
-        cursor_y = rect.y1.saturating_add(mb.space_after);
     }
 
     let reading = build_reading(&placed, page, page_bounds);
@@ -255,41 +250,51 @@ fn place_title_banner(
     Some((block, rect.y1.saturating_add(pt_to_sub(18))))
 }
 
-fn advance_cursor_for_block(
-    mb: &crate::blocks::MeasuredBlock,
-    has_next: bool,
-    bounds: Rect,
-    kit: &KitSpec,
-    page: &mut u32,
-    cursor_y: &mut i32,
-) {
-    let top_gap = if *cursor_y > bounds.y0 {
-        mb.space_before
-    } else {
-        0
+/// Keep the largest legal prefix in `mb` and return the continuation, if any.
+fn split_paragraph(mb: &mut MeasuredBlock, available: i32, leading: i32) -> Option<MeasuredBlock> {
+    const MIN_LINES: u32 = 2;
+    let PlacedKind::Paragraph { lines } = &mut mb.kind else {
+        return None;
     };
-    let lookahead = if mb.keep_with_next && has_next {
-        pt_to_sub(48)
-    } else {
-        0
-    };
-    let need = top_gap.saturating_add(mb.height).saturating_add(lookahead);
+    let fit = u32::try_from(available.checked_div(leading)?).ok()?;
+    let first = fit.min(mb.para_lines.saturating_sub(MIN_LINES));
+    let rest = mb.para_lines - first;
+    if !widow_orphan_ok(first, rest, MIN_LINES, MIN_LINES) {
+        return None;
+    }
 
-    if cursor_y.saturating_add(need) > bounds.y1 && *cursor_y > bounds.y0 {
-        let should_push = if mb.para_lines >= 4 {
-            let fit =
-                (bounds.y1.saturating_sub(*cursor_y) / kit.scale.body_leading_sub).max(0) as u32;
-            !widow_orphan_ok(fit, mb.para_lines.saturating_sub(fit), 2, 2) || true
-        } else {
-            true
-        };
-        if should_push {
-            *page = page.saturating_add(1);
-            *cursor_y = bounds.y0;
-            return;
+    let mut tail = lines.split_off(first as usize);
+    mb.para_lines = first;
+    mb.height = (first as i32).saturating_mul(leading);
+    for line in &mut tail {
+        line.y_baseline_sub = line.y_baseline_sub.saturating_sub(mb.height);
+    }
+    Some(MeasuredBlock {
+        kind: PlacedKind::Paragraph { lines: tail },
+        height: (rest as i32).saturating_mul(leading),
+        para_lines: rest,
+        space_before: 0,
+        ..*mb
+    })
+}
+
+fn place_block(mut mb: MeasuredBlock, page: u32, rect: Rect) -> PlacedBlock {
+    if let PlacedKind::Figure { img_rect, .. } = &mut mb.kind {
+        let h = img_rect.y1 - img_rect.y0;
+        img_rect.y0 = rect.y0;
+        img_rect.y1 = rect.y0.saturating_add(h);
+    } else if let PlacedKind::FigureGrid { items, .. } = &mut mb.kind {
+        for item in items {
+            item.img_rect.y0 = rect.y0.saturating_add(item.img_rect.y0);
+            item.img_rect.y1 = rect.y0.saturating_add(item.img_rect.y1);
         }
     }
-    *cursor_y = cursor_y.saturating_add(top_gap);
+    PlacedBlock {
+        page,
+        rect: BoxRect::from(rect),
+        keep_with_next: mb.keep_with_next,
+        kind: mb.kind,
+    }
 }
 
 fn validate_placed_rect(
