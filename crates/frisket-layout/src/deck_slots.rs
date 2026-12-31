@@ -17,6 +17,7 @@ use crate::measure::Measurer;
 use crate::microtype::typeset_prose;
 use crate::refs::{RefLabels, inlines_to_runs};
 use crate::table::solve_and_place_table;
+use crate::type_size::{Medium, judge};
 
 pub(crate) fn place_hero_slide(
     slide_id: &str,
@@ -309,7 +310,8 @@ fn place_figure_in_rect(
     };
     let scale = match attrs.get("scale") {
         Some(AttrValue::Int(n)) => (*n).clamp(1, 4) as i32,
-        _ if assets.tympan_sources.contains_key(&src) => 3,
+        // A drawing may be shown half as large again as its own size, to be read across a room.
+        _ if assets.tympan_sources.contains_key(&src) => 2,
         _ => 2,
     };
     let req_frame = match attrs.get("frame") {
@@ -326,6 +328,7 @@ fn place_figure_in_rect(
     {
         let (fit_w, fit_h, fr) =
             place_png_in_slot(m, scale, req_frame, avail_w, avail_h, Some(span), diags);
+        judge(&src, assets, fit_w, Medium::Slide, span, diags);
         let total_h = fit_h.saturating_add(cap_h);
         let fx0 = rect.x0.saturating_add((avail_w.saturating_sub(fit_w)) / 2);
         let fy0 = rect

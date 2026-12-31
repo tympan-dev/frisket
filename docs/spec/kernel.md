@@ -65,7 +65,8 @@ locked persisted JSON schemas (`Report`, `PatchBundle`, `LiveSnapshot`): `script
 `cargo test --workspace --locked`: refusals and their places, every guide example checked and
 rendered to the same bytes twice, formatting a second time changing nothing on those examples,
 Tympan figures embedded as vector paths, every mark of each gallery figure on a PDF page compared
-with Tympan's SVG, the advances of prose and table runs in a PDF against their measured widths, two-column, citation and Typst output, reconcile against
+with Tympan's SVG, the type size of placed figures (`F006`, decided by Tympan's proved
+`print_size_holds`), the advances of prose and table runs in a PDF against their measured widths, two-column, citation and Typst output, reconcile against
 snapshots with comments, and the clipboard HTML and Apps Script bundles.
 
 ## Neither proved nor tested

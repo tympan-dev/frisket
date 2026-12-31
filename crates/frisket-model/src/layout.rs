@@ -158,6 +158,15 @@ pub enum FigureFrame {
 pub struct AssetMap {
     pub pngs: BTreeMap<String, Vec<u8>>,
     pub tympan_sources: BTreeMap<String, Vec<u8>>,
+    /// How large the type of each drawn Tympan figure is, by its `src`.
+    pub figure_types: BTreeMap<String, FigureType>,
+}
+
+/// The canvas of a drawn figure and its smallest type, in one unit.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FigureType {
+    pub canvas: i32,
+    pub smallest_em: i32,
 }
 
 /// One subfigure cell placed inside a side-by-side `::: figure-grid` container.

@@ -19,6 +19,7 @@ pub mod measure;
 pub mod microtype;
 mod refs;
 mod table;
+mod type_size;
 
 use frisket_kernel::typeset::Rect;
 use frisket_kernel::{SUB_PER_PT, pt_to_sub};

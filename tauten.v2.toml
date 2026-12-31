@@ -35,7 +35,8 @@ allowed_deps = ["frisket_model", "frisket_kernel"]
 [components.frisket_layout]
 match = ["frisket_layout"]
 effects = []
-external_deps = ["libm", "png", "skrifa"]
+# Its proved check of the type size of a placed figure.
+external_deps = ["libm", "png", "skrifa", "tympan-kernel"]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_diff]

@@ -27,7 +27,7 @@ fn sources() -> Vec<(String, Vec<u8>)> {
 
 fn on_the_page(name: &str, source: &[u8]) -> Vec<u8> {
     let document = format!(
-        "+++\ntitle = \"Figure\"\nkit = \"frisket\"\n+++\n\n::: figure f {{ src = \"{name}\" }}\n"
+        "+++\ntitle = \"Figure\"\nkit = \"frisket\"\npage = \"wide\"\n+++\n\n::: figure f {{ src = \"{name}\" }}\n"
     );
     let mut assets = AssetMap::default();
     assets

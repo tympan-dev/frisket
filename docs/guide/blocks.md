@@ -89,6 +89,8 @@ See @tbl:pots and @sec:law.
 
 `src` names a Tympan figure (`.toml`) or a PNG, beside the document. `scale` is the PNG's pixels per
 unit (at least 144 dpi as placed); `frame` borders it. A file that is not there is an error (`F005`).
+Type a figure would set under 6 pt on a page, or 10.5 pt on a slide, is an error (`F006`): give
+the figure more width or draw it with fewer things across.
 
 ````frisket
 +++

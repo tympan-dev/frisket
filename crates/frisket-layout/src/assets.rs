@@ -10,6 +10,7 @@ use frisket_model::layout::{AssetMap, FigureFrame, PlacedKind, PlacedSubFigure};
 use frisket_model::span::{BoxRect, Span};
 
 use crate::microtype::typeset_prose;
+use crate::type_size::{Medium, judge};
 
 /// Decoded PNG asset metrics.
 #[derive(Clone, Copy, Debug)]
@@ -291,6 +292,7 @@ pub(crate) fn layout_figure_grid(
         } else {
             (cell_w, pt_to_sub(110), FigureFrame::None)
         };
+        judge(&src, assets, img_w, Medium::Document, *fspan, diags);
         max_img_h = max_img_h.max(img_h);
         let letter = char::from(b'a' + (idx as u8).min(3));
         raw_items.push((format!("({letter})"), src, sub_cap, img_w, img_h, frame));
@@ -389,6 +391,7 @@ pub(crate) fn layout_figure_block(
     require_file(&src, assets, span, diags);
     let (img_w, img_h, frame, px_w, px_h) =
         resolve_figure_box(&src, scale, req_frame, measure, assets, span, diags);
+    judge(&src, assets, img_w, Medium::Document, span, diags);
     let img_x0 = bounds
         .x0
         .saturating_add((measure.saturating_sub(img_w)) / 2);

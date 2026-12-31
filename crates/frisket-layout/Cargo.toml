@@ -14,3 +14,4 @@ frisket-model = { workspace = true }
 libm = { workspace = true }
 png = { workspace = true }
 skrifa = { workspace = true }
+tympan-kernel = { workspace = true }

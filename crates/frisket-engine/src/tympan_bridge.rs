@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 
 use frisket_export_pdf::TympanVector;
 use frisket_model::diag::{Diagnostic, Severity};
-use frisket_model::layout::AssetMap;
+use frisket_model::layout::{AssetMap, FigureType};
 use tympan_engine::{Bare, Options, Want, run, run_drawing};
 use tympan_model::chart::NoData;
+use tympan_model::drawing::{Drawing, OpKind};
 
 /// Compiled Tympan figures for one document run.
 pub(crate) struct CompiledTympan {
@@ -77,6 +78,14 @@ pub(crate) fn compile_figure(
         let vector = TympanVector::read(&svg, &cd.drawing, &cd.kit)
             .map_err(|why| vec![format!("cannot be drawn in PDF: {why}")])?;
         compiled.vectors.insert(name.to_owned(), vector);
+        if let Some(smallest_em) = smallest_type(&cd.drawing) {
+            let canvas = cd.drawing.width;
+            let size = FigureType {
+                canvas,
+                smallest_em,
+            };
+            compiled.assets.figure_types.insert(name.to_owned(), size);
+        }
     }
     let png_opts = Options {
         theme: &compiled.theme,
@@ -91,4 +100,17 @@ pub(crate) fn compile_figure(
         compiled.assets.pngs.insert(name.to_owned(), png);
     }
     Ok(())
+}
+
+/// The smallest text, a line counting at the size it is set in and not at that of its scripts, as
+/// Tympan counts it.
+fn smallest_type(drawing: &Drawing) -> Option<i32> {
+    drawing
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Glyphs { line, .. } => Some(line.em),
+            _ => None,
+        })
+        .min()
 }

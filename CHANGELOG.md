@@ -21,6 +21,11 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ### Fixed
 
+- **A placed figure is judged at its placed size (`#52`):** Figures side by side could be set with 3 pt
+  type and pass. The width a Tympan figure is placed at now goes to Tympan's check with the least type
+  size of the medium, 6 pt in a document and 10.5 pt on a slide, and a figure under it is an error
+  (`F006`) that names the width it needs. On a slide a figure may now grow to half as large again as
+  it was drawn. Documents that passed may now fail.
 - **HTML carries its fonts (`#65`):** A page without Inter on the reader's machine fell back to another
   face, and lines broke where nobody had checked. Each page and deck now holds subsets of the faces it
   was measured in, with their licences, and sets them without kerning or ligatures, as measured. A page
