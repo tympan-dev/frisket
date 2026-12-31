@@ -6,6 +6,8 @@ use frisket_model::ast::AttrValue;
 use frisket_model::diag::{Diagnostic, Fix, Severity};
 use frisket_model::span::Span;
 
+use crate::schema::check_attrs;
+
 pub(crate) fn split_trailing_id(s: &str) -> (&str, Option<String>) {
     let t = s.trim_end();
     if let Some(open) = t.rfind("{#") {
@@ -21,79 +23,89 @@ pub(crate) fn split_trailing_id(s: &str) -> (&str, Option<String>) {
     (t, None)
 }
 
+/// The language and attributes after the opening backticks; `s` begins at byte `base`.
 pub(crate) fn parse_fence_header(
     s: &str,
     base: usize,
     diags: &mut Vec<Diagnostic>,
 ) -> (Option<String>, BTreeMap<String, AttrValue>) {
-    if s.is_empty() {
+    let lead = s.trim_start();
+    if lead.is_empty() {
         return (None, BTreeMap::new());
     }
-    let (first, rest) = split_first_word(s);
-    if first.starts_with('{') {
-        let (_, attrs) = parse_id_and_attrs(s, base, diags);
-        return (None, attrs);
-    }
-    let (_, attrs) = parse_id_and_attrs(rest, base + first.len(), diags);
-    (Some(first.to_owned()), attrs)
+    let word = if lead.starts_with('{') {
+        ""
+    } else {
+        split_first_word(lead).0
+    };
+    let rest = &lead[word.len()..];
+    let raw = parse_id_and_attrs(rest, base + s.len() - rest.len(), diags);
+    let (_, attrs) = check_attrs("code", raw, diags);
+    let lang = Some(word.to_owned()).filter(|w| !w.is_empty());
+    (lang, attrs)
 }
 
-pub(crate) fn parse_id_and_attrs(
-    s: &str,
-    base: usize,
-    diags: &mut Vec<Diagnostic>,
-) -> (Option<String>, BTreeMap<String, AttrValue>) {
-    let mut id = None;
-    let mut attrs = BTreeMap::new();
-    let trimmed = s.trim();
-    if trimmed.is_empty() {
-        return (id, attrs);
+/// One `key = value` as written, with its place.
+pub(crate) struct RawPair {
+    pub(crate) key: String,
+    pub(crate) key_span: Span,
+    pub(crate) value: AttrValue,
+    pub(crate) value_span: Span,
+    pub(crate) written: String,
+}
+
+/// What stands after a directive word, before it is checked against its place.
+#[derive(Default)]
+pub(crate) struct RawAttrs {
+    pub(crate) id: Option<(String, Span)>,
+    pub(crate) pairs: Vec<RawPair>,
+}
+
+/// Parse `[id] [{ ... }]`, where `s` begins at byte `base` of the source.
+pub(crate) fn parse_id_and_attrs(s: &str, base: usize, diags: &mut Vec<Diagnostic>) -> RawAttrs {
+    let mut raw = RawAttrs::default();
+    let brace = s.find('{');
+    let before = brace.map_or(s, |at| &s[..at]);
+    if !before.trim().is_empty() {
+        let lo = base + (before.len() - before.trim_start().len());
+        let id = before.trim().to_owned();
+        let span = span_from(lo, lo + id.len());
+        raw.id = Some((id, span));
     }
-    let Some(brace_pos) = trimmed.find('{') else {
-        return (Some(trimmed.to_owned()), attrs);
+    let Some(at) = brace else {
+        return raw;
     };
-    let before = trimmed[..brace_pos].trim();
-    if !before.is_empty() {
-        id = Some(before.to_owned());
-    }
-    let attr_str = &trimmed[brace_pos..];
+    let attr_str = s[at..].trim_end();
     if !attr_str.ends_with('}') {
-        let lo = u32::try_from(base).unwrap_or(0);
         diags.push(err(
             "S007",
             "unclosed attribute map (`{...}`)",
-            Some(Span { lo, hi: lo + 1 }),
+            Some(span_from(base + at, base + at + 1)),
             Vec::new(),
         ));
-        return (id, attrs);
+        return raw;
     }
-
-    for pair in split_attr_pairs(&attr_str[1..attr_str.len() - 1]) {
-        parse_single_attr(pair.trim(), base, &mut id, &mut attrs, diags);
+    for (offset, pair) in split_attr_pairs(&attr_str[1..attr_str.len() - 1]) {
+        let lo = base + at + 1 + offset + (pair.len() - pair.trim_start().len());
+        parse_single_attr(pair.trim(), lo, &mut raw, diags);
     }
-    (id, attrs)
+    raw
 }
 
-fn parse_single_attr(
-    p: &str,
-    base: usize,
-    id: &mut Option<String>,
-    attrs: &mut BTreeMap<String, AttrValue>,
-    diags: &mut Vec<Diagnostic>,
-) {
+/// Parse one trimmed item of an attribute map that begins at byte `lo`.
+fn parse_single_attr(p: &str, lo: usize, raw: &mut RawAttrs, diags: &mut Vec<Diagnostic>) {
     if p.is_empty() {
         return;
     }
     if let Some(hash_id) = p.strip_prefix('#') {
-        *id = Some(hash_id.to_owned());
+        raw.id = Some((hash_id.to_owned(), span_from(lo, lo + p.len())));
         return;
     }
     let Some((k, v)) = p.split_once('=') else {
-        let lo = u32::try_from(base).unwrap_or(0);
         diags.push(err(
             "S007",
-            &format!("malformed attribute `{p}`"),
-            Some(Span { lo, hi: lo + 1 }),
+            &format!("malformed attribute `{p}`; write `key = value`"),
+            Some(span_from(lo, lo + p.len())),
             Vec::new(),
         ));
         return;
@@ -114,20 +126,26 @@ fn parse_single_attr(
     } else {
         AttrValue::Ident(val_str.to_owned())
     };
-    attrs.insert(k.trim().to_owned(), val);
+    let val_lo = lo + p.len() - v.trim_start().len();
+    raw.pairs.push(RawPair {
+        key: k.trim().to_owned(),
+        key_span: span_from(lo, lo + k.trim_end().len()),
+        value: val,
+        value_span: span_from(val_lo, val_lo + val_str.len()),
+        written: val_str.to_owned(),
+    });
 }
 
-fn split_attr_pairs(s: &str) -> Vec<String> {
+/// Split at commas outside strings, with the byte offset of each item.
+fn split_attr_pairs(s: &str) -> Vec<(usize, &str)> {
     let mut out = Vec::new();
-    let mut cur = String::new();
+    let mut start = 0usize;
     let mut in_str = false;
     let mut esc = false;
-    for ch in s.chars() {
+    for (idx, ch) in s.char_indices() {
         if esc {
-            cur.push(ch);
             esc = false;
         } else if in_str {
-            cur.push(ch);
             if ch == '\\' {
                 esc = true;
             } else if ch == '"' {
@@ -135,15 +153,13 @@ fn split_attr_pairs(s: &str) -> Vec<String> {
             }
         } else if ch == '"' {
             in_str = true;
-            cur.push(ch);
         } else if ch == ',' {
-            out.push(std::mem::take(&mut cur));
-        } else {
-            cur.push(ch);
+            out.push((start, &s[start..idx]));
+            start = idx + 1;
         }
     }
-    if !cur.trim().is_empty() {
-        out.push(cur);
+    if !s[start..].trim().is_empty() {
+        out.push((start, &s[start..]));
     }
     out
 }

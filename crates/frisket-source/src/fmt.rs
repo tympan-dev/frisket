@@ -34,7 +34,10 @@ fn fmt_frontmatter(fm: &frisket_model::ast::Frontmatter, out: &mut String) {
         PageSize::Wide => "wide",
         PageSize::Pageless => "pageless",
     };
-    out.push_str(&format!("page = \"{page}\"\n"));
+    // A deck takes its size from `slide_size`; the parser refuses `page` there.
+    if fm.kind.as_deref() != Some("deck") {
+        out.push_str(&format!("page = \"{page}\"\n"));
+    }
     if let Some(kind) = &fm.kind {
         out.push_str(&format!("kind = {}\n", quote_str(kind)));
     }
@@ -87,18 +90,24 @@ fn fmt_block(block: &Block, out: &mut String) {
             fmt_container(*kind, id.as_deref(), attrs, children, out);
         }
         BlockKind::Leaf {
-            kind,
-            id,
-            attrs,
-            body,
-        } => {
-            fmt_leaf(*kind, id.as_deref(), attrs, body.as_deref(), out);
-        }
+            kind, id, attrs, ..
+        } => fmt_leaf(*kind, id.as_deref(), attrs, out),
         BlockKind::PipeTable {
+            id,
+            caption,
             headers,
             aligns,
             rows,
-        } => fmt_pipe_table(headers, aligns, rows, out),
+        } => {
+            let named = id.is_some() || caption.is_some();
+            if named {
+                fmt_table_open(id.as_deref(), caption.as_deref(), out);
+            }
+            fmt_pipe_table(headers, aligns, rows, out);
+            if named {
+                out.push_str(":::\n");
+            }
+        }
         BlockKind::List { ordered, items } => fmt_list(*ordered, items, out),
     }
 }
@@ -192,14 +201,12 @@ fn fmt_leaf(
     kind: LeafKind,
     id: Option<&str>,
     attrs: &BTreeMap<String, AttrValue>,
-    body: Option<&str>,
     out: &mut String,
 ) {
     let k = match kind {
         LeafKind::Figure => "figure",
         LeafKind::Asset => "asset",
         LeafKind::Divider => "divider",
-        LeafKind::Table => "table",
     };
     out.push_str(&format!("::: {k}"));
     if let Some(id_str) = id {
@@ -210,15 +217,17 @@ fn fmt_leaf(
         fmt_attrs(attrs, out);
     }
     out.push('\n');
-    if kind == LeafKind::Table {
-        if let Some(b) = body {
-            out.push_str(b);
-            if !b.ends_with('\n') {
-                out.push('\n');
-            }
-        }
-        out.push_str(":::\n");
+}
+
+fn fmt_table_open(id: Option<&str>, caption: Option<&str>, out: &mut String) {
+    out.push_str("::: table");
+    if let Some(id_str) = id {
+        out.push_str(&format!(" {id_str}"));
     }
+    if let Some(words) = caption {
+        out.push_str(&format!(" {{ caption = {} }}", quote_str(words)));
+    }
+    out.push('\n');
 }
 
 fn fmt_pipe_table(
@@ -332,7 +341,6 @@ fn fmt_inlines(inlines: &[Inline], out: &mut String) {
                 };
                 out.push_str(&format!("@{ns_s}:{id}"));
             }
-            Inline::FootnoteRef { id, .. } => out.push_str(&format!("[^{id}]")),
         }
     }
 }

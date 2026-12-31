@@ -5,6 +5,7 @@ use frisket_model::diag::{Diagnostic, Fix};
 use frisket_model::span::Span;
 
 use crate::attrs::{err, parse_id_and_attrs, span_from, starts_with_raw_html};
+use crate::schema::check_attrs;
 
 pub(crate) fn parse_inlines(
     text: &str,
@@ -15,10 +16,11 @@ pub(crate) fn parse_inlines(
     let bytes = text.as_bytes();
     let mut i = 0usize;
     let mut buf = String::new();
+    refuse_inner_directive(text, base_offset, diags);
 
     while i < bytes.len() {
         let b = bytes[i];
-        if b == b'\\' && i + 1 < bytes.len() {
+        if b == b'\\' && i + 1 < bytes.len() && bytes[i + 1].is_ascii() {
             buf.push(bytes[i + 1] as char);
             i += 2;
             continue;
@@ -41,6 +43,22 @@ pub(crate) fn parse_inlines(
 
     flush(&mut buf, &mut out);
     out
+}
+
+/// A directive opens only at the start of a line of its own. Anywhere text is read (a table cell,
+/// a list item, a heading, an indented line) its words would be printed, so it is refused.
+pub(crate) fn refuse_inner_directive(text: &str, base_offset: usize, diags: &mut Vec<Diagnostic>) {
+    let lead = text.trim_start();
+    if !lead.starts_with(":::") {
+        return;
+    }
+    let lo = base_offset + text.len() - lead.len();
+    diags.push(err(
+        "S017",
+        "a `:::` directive cannot stand in a table cell, a list item, a heading or an indented line; put it on lines of its own, and for a figure in a table use `::: figure-grid`",
+        Some(span_from(lo, lo + 3)),
+        Vec::new(),
+    ));
 }
 
 fn flush(buf: &mut String, out: &mut Vec<Inline>) {
@@ -168,9 +186,23 @@ fn parse_bracket(
     if text[i..].starts_with("[^")
         && let Some(rel_end) = text[i + 2..].find(']')
     {
-        let id = text[i + 2..i + 2 + rel_end].to_owned();
-        let span = span_from(base_offset + i, base_offset + i + 2 + rel_end + 1);
-        return (Some(Inline::FootnoteRef { id, span }), i + 2 + rel_end + 1);
+        let end = i + 2 + rel_end + 1;
+        diags.push(err(
+            "S017",
+            "footnotes are not set; put the note in the text in parentheses, or cite a source with `@cite:key` and `[cite]` in the frontmatter",
+            Some(span_from(base_offset + i, base_offset + end)),
+            Vec::new(),
+        ));
+        return (None, end);
+    }
+    if i == 0 && is_checkbox(text) {
+        diags.push(err(
+            "S017",
+            "checklists are not set; write `- To do: ...` or `- Done: ...`, or a table with a status badge",
+            Some(span_from(base_offset, base_offset + 3)),
+            Vec::new(),
+        ));
+        return (None, 3);
     }
     if let Some(close_br) = text[i + 1..].find(']') {
         let after_idx = i + 1 + close_br + 1;
@@ -189,7 +221,8 @@ fn parse_bracket(
             && let Some(close_cur) = text[after_idx + 1..].find('}')
         {
             let attr_src = &text[after_idx..=after_idx + 1 + close_cur];
-            let (_, attrs) = parse_id_and_attrs(attr_src, base_offset + after_idx, diags);
+            let raw = parse_id_and_attrs(attr_src, base_offset + after_idx, diags);
+            let (_, attrs) = check_attrs("span", raw, diags);
             let parsed = parse_inlines(inner, base_offset + i + 1, diags);
             return (
                 Some(Inline::RoleSpan {
@@ -216,6 +249,14 @@ fn parse_bracket(
         }],
     ));
     (None, i + 1)
+}
+
+/// `[ ]` or `[x]` standing before words.
+fn is_checkbox(text: &str) -> bool {
+    ["[ ]", "[x]", "[X]"].iter().any(|mark| {
+        text.strip_prefix(mark)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    })
 }
 
 fn parse_cross_ref(s: &str) -> Option<(RefNamespace, String, usize)> {

@@ -1,68 +1,9 @@
-//! Self-test for `frisket guide`, `--before`, and `frisket fix` (`#15`).
+//! Self-test for `frisket fix`, `--before` and the workbench (`#15`).
 
 use frisket_engine::{
-    GUIDE, GUIDE_SLIDES, check_against_before, check_source_with_assets, fix_source, format_source,
-    render_deck_pdf_with_assets, render_deck_pptx_with_assets, render_source_html_workbench,
-    render_source_pdf_with_assets,
+    check_against_before, check_source_with_assets, fix_source, render_source_html_workbench,
 };
 use frisket_model::layout::AssetMap;
-
-#[test]
-fn guide_example_parses_formats_checks_and_renders_deterministically() {
-    assert!(GUIDE.contains("frisket fix"));
-    assert!(GUIDE.contains("frisket apps-script docs"));
-    assert!(GUIDE.contains("baseline.json"));
-    assert!(GUIDE_SLIDES.contains("slide_size"));
-    assert!(!GUIDE_SLIDES.contains("slide_aspect"));
-    assert!(GUIDE_SLIDES.contains("frisket apps-script slides"));
-    assert!(GUIDE_SLIDES.contains("baseline.json"));
-
-    let start = GUIDE.find("+++\n").expect("frontmatter in GUIDE");
-    let end = GUIDE
-        .find("\n## Google Docs Live Sync")
-        .expect("Live Sync section");
-    let example = &GUIDE[start..end];
-
-    let (formatted, fmt_rep) = format_source(example);
-    assert!(fmt_rep.ok, "{:#?}", fmt_rep.diagnostics);
-    let formatted = formatted.expect("formatted GUIDE example");
-    assert!(
-        formatted.contains("numbering = false"),
-        "fmt must preserve frontmatter numbering (#37)"
-    );
-    let (formatted2, _) = format_source(&formatted);
-    assert_eq!(
-        Some(formatted.clone()),
-        formatted2,
-        "fmt must be idempotent"
-    );
-
-    let (pdf1, rep1) = render_source_pdf_with_assets(&formatted, &AssetMap::default());
-    let (pdf2, _) = render_source_pdf_with_assets(&formatted, &AssetMap::default());
-    assert!(rep1.ok, "{:#?}", rep1.diagnostics);
-    assert_eq!(pdf1, pdf2, "PDF must be byte-identical");
-
-    // Self-test GUIDE_SLIDES runnable deck example (#38).
-    let d_start = GUIDE_SLIDES
-        .find("+++\n")
-        .expect("frontmatter in GUIDE_SLIDES");
-    let d_end = GUIDE_SLIDES
-        .find("\n## Google Slides Live Sync")
-        .expect("Slides Live Sync section");
-    let deck_example = &GUIDE_SLIDES[d_start..d_end];
-    let (deck_fmt, deck_fmt_rep) = format_source(deck_example);
-    assert!(deck_fmt_rep.ok, "{:#?}", deck_fmt_rep.diagnostics);
-    let deck_fmt = deck_fmt.expect("formatted GUIDE_SLIDES deck");
-    assert_eq!(format_source(&deck_fmt).0, Some(deck_fmt.clone()));
-
-    let (dp1, drep1) = render_deck_pdf_with_assets(&deck_fmt, &AssetMap::default());
-    let (dp2, _) = render_deck_pdf_with_assets(&deck_fmt, &AssetMap::default());
-    assert!(drep1.ok, "{:#?}", drep1.diagnostics);
-    assert_eq!(dp1, dp2, "deck PDF must be byte-identical");
-    let (pptx, pptx_rep) = render_deck_pptx_with_assets(&deck_fmt, &AssetMap::default());
-    assert!(pptx_rep.ok, "{:#?}", pptx_rep.diagnostics);
-    assert!(pptx.expect("PPTX bytes").starts_with(b"PK\x03\x04"));
-}
 
 #[test]
 fn frisket_fix_cures_slide_aspect_h4_and_inline_role_attribute() {

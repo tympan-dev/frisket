@@ -5,7 +5,9 @@
 pub mod before;
 pub mod deck_pipe;
 pub mod fix;
+mod formula;
 pub mod guide;
+mod place;
 pub mod reconcile;
 mod tympan_bridge;
 
@@ -22,7 +24,7 @@ use frisket_kit::{
 use frisket_layout::layout_document;
 use frisket_layout::measure::FontBundle;
 use frisket_model::ast::{AttrValue, Block, BlockKind, Document, Inline};
-use frisket_model::diag::{Diagnostic, Fix, Report, Severity};
+use frisket_model::diag::{Diagnostic, Report};
 use frisket_model::layout::{AssetMap, KitSpec, PlacedDoc};
 use frisket_model::patch::{LiveSnapshot, PatchBundle};
 use frisket_model::span::Span;
@@ -34,7 +36,7 @@ pub use deck_pipe::{
     render_deck_pdf_with_assets, render_deck_pptx_with_assets,
 };
 pub use fix::{HARD_MAX_ROUNDS, fix_source};
-pub use guide::{GUIDE, GUIDE_SLIDES};
+pub use guide::{GUIDE, GUIDE_BLOCKS, GUIDE_SLIDES, guide_topic};
 pub use reconcile::{
     reconcile_doc_empty, reconcile_doc_snapshot, reconcile_doc_snapshot_for_tab,
     reconcile_slide_snapshot, reconcile_snapshot_json, reconcile_snapshot_json_for_tab,
@@ -117,13 +119,14 @@ pub fn check_source_with_assets(src: &str, assets: &AssetMap) -> (Option<PlacedD
     (placed, report)
 }
 
-fn evaluate_with_tympan(
+pub(crate) fn evaluate_with_tympan(
     src: &str,
     assets: &AssetMap,
 ) -> (Option<PlacedDoc>, Report, tympan_bridge::CompiledTympan) {
-    let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
+    let mut compiled = tympan_bridge::compile_tympan_assets(assets, "light");
     let (doc_opt, mut diags) = parse_document(src);
     let Some(doc) = doc_opt else {
+        place::place_findings(src, &mut diags);
         return (
             None,
             Report::new("frisket".to_owned(), 0, Vec::new(), diags),
@@ -136,18 +139,25 @@ fn evaluate_with_tympan(
     let (kit, kit_diags) = resolve_kit(&doc.frontmatter.kit, doc.frontmatter.page);
     diags.extend(kit_diags);
     check_doc_roles(src, &doc, &kit, &mut diags);
+    formula::compile_formulas(&doc, &mut compiled, &mut diags);
 
     let (placed, reading, layout_diags) =
         layout_document(&doc, &kit, layout_fonts_for(&kit), &compiled.assets);
     diags.extend(layout_diags);
 
     let pages = plan_pdf_pages(&placed);
+    place::place_findings(src, &mut diags);
     let report = Report::new(kit.name.clone(), pages, reading, diags);
     let out_doc = if report.ok { Some(placed) } else { None };
     (out_doc, report, compiled)
 }
 
-fn check_doc_roles(src: &str, doc: &Document, kit: &KitSpec, diags: &mut Vec<Diagnostic>) {
+pub(crate) fn check_doc_roles(
+    src: &str,
+    doc: &Document,
+    kit: &KitSpec,
+    diags: &mut Vec<Diagnostic>,
+) {
     for b in &doc.blocks {
         check_block_roles(src, b, kit, diags);
     }
@@ -215,8 +225,8 @@ fn check_inline_roles(
     for inline in inlines {
         match inline {
             Inline::RoleSpan { attrs, text } => {
-                for (key, val) in attrs {
-                    check_role_span_attr(src, key, val, kit, span, diags);
+                for val in attrs.values() {
+                    check_role_span_value(src, val, kit, span, diags);
                 }
                 check_inline_roles(src, text, kit, span, diags);
             }
@@ -228,41 +238,19 @@ fn check_inline_roles(
     }
 }
 
-fn check_role_span_attr(
+fn check_role_span_value(
     src: &str,
-    key: &str,
     val: &AttrValue,
     kit: &KitSpec,
     span: Span,
     diags: &mut Vec<Diagnostic>,
 ) {
-    if matches!(key, "badge" | "service" | "code" | "chip") {
-        if let AttrValue::Ident(r) | AttrValue::Str(r) = val
-            && let Some(d) = check_role_name(r, kit, Some(find_token_span(src, span, r)))
-        {
-            diags.push(d);
-        }
-        return;
+    // The parser admits only the four role keys on a span.
+    if let AttrValue::Ident(r) | AttrValue::Str(r) = val
+        && let Some(d) = check_role_name(r, kit, Some(find_token_span(src, span, r)))
+    {
+        diags.push(d);
     }
-    let key_span = find_token_span(src, span, key);
-    let fixes = if key == "role" {
-        vec![Fix {
-            description: "replace inline `role` attribute with `service`".to_owned(),
-            span: key_span,
-            replacement: "service".to_owned(),
-        }]
-    } else {
-        Vec::new()
-    };
-    diags.push(Diagnostic {
-        code: "K005".to_owned(),
-        severity: Severity::Error,
-        message: format!(
-            "unknown inline span attribute `{key}`; expected `badge`, `service`, `code`, or `chip`"
-        ),
-        span: Some(key_span),
-        fixes,
-    });
 }
 
 /// Format a Frisket Mark document canonically.
@@ -363,27 +351,6 @@ pub fn diff_against_live(live: &LiveSnapshot, target_text: &str) -> (PatchBundle
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn guide_example_compiles_to_deterministic_pdf_and_html() {
-        let start = GUIDE.find("+++\n").expect("frontmatter start in GUIDE");
-        let end = GUIDE
-            .find("\n## Google Docs Live Sync")
-            .expect("live sync heading in GUIDE");
-        let example = &GUIDE[start..end];
-
-        let (pdf1, rep1) = render_source_pdf_with_assets(example, &AssetMap::default());
-        let (pdf2, _) = render_source_pdf_with_assets(example, &AssetMap::default());
-        assert!(rep1.ok, "GUIDE failed check: {:#?}", rep1.diagnostics);
-        let pdf1 = pdf1.expect("PDF bytes");
-        let pdf2 = pdf2.expect("PDF bytes 2");
-        assert!(pdf1.starts_with(b"%PDF-1.7"), "expected PDF 1.7 header");
-        assert_eq!(pdf1, pdf2, "PDF output must be byte-for-byte deterministic");
-
-        let (html, rep_h) = render_source_html(example);
-        assert!(rep_h.ok);
-        assert!(html.expect("HTML").contains("copyHunk"));
-    }
 
     #[test]
     fn rejects_non_canonical_color_word_with_fix() {

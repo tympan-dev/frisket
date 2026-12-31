@@ -22,65 +22,61 @@ impl RefLabels {
                 format!("[{}]", idx + 1),
             );
         }
+        let numbered = sections_numbered(doc);
         let (mut h1, mut h2, mut h3) = (0u32, 0u32, 0u32);
         let (mut fig_n, mut tbl_n, mut eq_n, mut thm_n) = (0u32, 0u32, 0u32, 0u32);
 
         for block in &doc.blocks {
-            match &block.kind {
-                BlockKind::Heading { level, id, .. } => {
+            let (ns, id, label) = match &block.kind {
+                BlockKind::Heading { level, id, inlines } => {
                     bump_heading(*level, &mut h1, &mut h2, &mut h3);
-                    if let Some(id_s) = id {
-                        labels.insert(
-                            (RefNamespace::Sec, id_s.clone()),
-                            format!("Section\u{00A0}{}", format_section_num(*level, h1, h2, h3)),
-                        );
-                    }
+                    // Without numbers a section is referred to by its title.
+                    let label = if numbered {
+                        format!("Section\u{00A0}{}", format_section_num(*level, h1, h2, h3))
+                    } else {
+                        let empty = Self {
+                            labels: BTreeMap::new(),
+                        };
+                        flatten_runs(&inlines_to_runs(inlines, &empty))
+                    };
+                    (RefNamespace::Sec, id, label)
                 }
                 BlockKind::Leaf {
                     kind: LeafKind::Figure | LeafKind::Asset,
                     id,
                     ..
-                } => {
-                    fig_n += 1;
-                    if let Some(id_s) = id {
-                        labels.insert(
-                            (RefNamespace::Fig, id_s.clone()),
-                            format!("Figure\u{00A0}{fig_n}"),
-                        );
-                    }
                 }
-                BlockKind::Leaf {
-                    kind: LeafKind::Table,
+                | BlockKind::Container {
+                    kind: ContainerKind::FigureGrid,
                     id,
                     ..
                 } => {
+                    fig_n += 1;
+                    (RefNamespace::Fig, id, format!("Figure\u{00A0}{fig_n}"))
+                }
+                BlockKind::PipeTable { id, caption, .. } if id.is_some() || caption.is_some() => {
                     tbl_n += 1;
-                    if let Some(id_s) = id {
-                        labels.insert(
-                            (RefNamespace::Tbl, id_s.clone()),
-                            format!("Table\u{00A0}{tbl_n}"),
-                        );
-                    }
+                    (RefNamespace::Tbl, id, format!("Table\u{00A0}{tbl_n}"))
                 }
-                BlockKind::MathBlock { id: Some(id_s), .. } => {
+                BlockKind::MathBlock { id, .. } if id.is_some() => {
                     eq_n += 1;
-                    labels.insert(
-                        (RefNamespace::Eq, id_s.clone()),
-                        format!("Eq.\u{00A0}({eq_n})"),
-                    );
+                    (RefNamespace::Eq, id, format!("Eq.\u{00A0}({eq_n})"))
                 }
-                BlockKind::Container {
-                    kind: ContainerKind::Theorem | ContainerKind::Lemma,
-                    id: Some(id_s),
-                    ..
-                } => {
+                BlockKind::Container { kind, id, .. }
+                    if matches!(kind, ContainerKind::Theorem | ContainerKind::Lemma) =>
+                {
                     thm_n += 1;
-                    labels.insert(
-                        (RefNamespace::Thm, id_s.clone()),
-                        format!("Theorem\u{00A0}{thm_n}"),
-                    );
+                    let word = if *kind == ContainerKind::Lemma {
+                        "Lemma"
+                    } else {
+                        "Theorem"
+                    };
+                    (RefNamespace::Thm, id, format!("{word}\u{00A0}{thm_n}"))
                 }
-                _ => {}
+                _ => continue,
+            };
+            if let Some(id) = id {
+                labels.insert((ns, id.clone()), label);
             }
         }
         Self { labels }
@@ -92,6 +88,13 @@ impl RefLabels {
             .cloned()
             .unwrap_or_else(|| format!("@{ns:?}:{id}"))
     }
+}
+
+/// Whether headings carry numbers: as `numbering` says, else in a paper.
+pub(crate) fn sections_numbered(doc: &Document) -> bool {
+    doc.frontmatter
+        .numbering
+        .unwrap_or_else(|| doc.frontmatter.kind.as_deref() == Some("paper"))
 }
 
 pub(crate) fn bump_heading(level: u8, h1: &mut u32, h2: &mut u32, h3: &mut u32) {
@@ -210,12 +213,6 @@ fn push_inlines(
                 text: refs.resolve(*ns, id),
                 style: RunStyle::Link,
                 role: Some("blue".to_owned()),
-                width_sub: 0,
-            }),
-            Inline::FootnoteRef { id, .. } => out.push(PlacedRun {
-                text: format!("[{id}]"),
-                style: RunStyle::Link,
-                role: Some("muted".to_owned()),
                 width_sub: 0,
             }),
         }

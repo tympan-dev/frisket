@@ -1,7 +1,7 @@
 //! Stateless JSON-RPC 2.0 MCP server over stdin/stdout (`frisket mcp`).
 //!
 //! Exposes six read-only, in-memory tools over `frisket-engine`:
-//! - `guide`: returns `frisket guide` (docs) or `frisket guide slides` (16:9 decks)
+//! - `guide`: returns `frisket guide`, `guide slides` or `guide blocks`
 //! - `check`: returns the verified JSON `Report` (documents or 16:9 decks, optional `--before` diff)
 //! - `fix`: runs monotone auto-repair in memory and returns `{ source, changed, applied, rounds, report }`
 //! - `fmt`: returns canonically formatted Strict Semantic Markdown
@@ -17,8 +17,8 @@ use std::process::ExitCode;
 use serde_json::{Map, Value, json};
 
 use frisket_engine::{
-    GUIDE, GUIDE_SLIDES, HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets,
-    check_source_with_assets, fix_source, format_source, is_deck_source, reconcile_doc_empty,
+    HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets, check_source_with_assets,
+    fix_source, format_source, guide_topic, is_deck_source, reconcile_doc_empty,
     reconcile_snapshot_json_for_tab,
 };
 
@@ -126,16 +126,12 @@ fn call_guide(id: Value, args: Option<&Map<String, Value>>) -> Value {
         .and_then(|a| a.get("topic"))
         .and_then(Value::as_str)
         .unwrap_or("docs");
-    let text = match topic {
-        "" | "docs" | "documents" => GUIDE,
-        "slides" | "deck" => GUIDE_SLIDES,
-        other => {
-            return rpc_error(
-                id,
-                -32602,
-                &format!("unknown guide topic `{other}`; expected `docs` or `slides`"),
-            );
-        }
+    let Some(text) = guide_topic(topic) else {
+        return rpc_error(
+            id,
+            -32602,
+            &format!("unknown guide topic `{topic}`; expected `docs`, `slides` or `blocks`"),
+        );
     };
     tool_text_ok(id, text.to_owned())
 }
@@ -283,17 +279,17 @@ fn tool_definitions() -> Value {
     json!([
         {
             "name": "guide",
-            "description": "Return Frisket's compiled-in Strict Semantic Markdown authoring guide (`docs` or `slides`).",
+            "description": "Return Frisket's compiled-in Strict Semantic Markdown authoring guide (`docs`, `slides` or `blocks`).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "topic": { "type": "string", "enum": ["docs", "slides"] }
+                    "topic": { "type": "string", "enum": ["docs", "slides", "blocks"] }
                 }
             }
         },
         {
             "name": "check",
-            "description": "Validate a Frisket document or 16:9 slide deck against syntax, semantic, kit, and Lean-4 layout kernels.",
+            "description": "Validate a Frisket document or 16:9 slide deck against syntax, semantic, kit and layout checks.",
             "inputSchema": {
                 "type": "object",
                 "required": ["source"],
@@ -361,7 +357,7 @@ fn tool_definitions() -> Value {
                 "type": "object",
                 "required": ["target"],
                 "properties": {
-                    "target": { "type": "string", "enum": ["docs", "slides"] },
+                    "target": { "type": "string", "enum": ["docs", "slides", "blocks"] },
                     "mode": { "type": "string", "enum": ["standalone", "library", "stub"] },
                     "library_id": { "type": "string" }
                 }

@@ -28,6 +28,13 @@ pub fn typeset_prose(input: &str) -> String {
             continue;
         }
 
+        // `~` is a space that does not break, in an attribute as in the text.
+        if ch == '~' {
+            out.push('\u{00A0}');
+            i += 1;
+            continue;
+        }
+
         // Smart double quotes (preserve prime after ASCII digits, e.g. 6.5").
         if ch == '"' {
             if prev.is_some_and(|p| p.is_ascii_digit()) {

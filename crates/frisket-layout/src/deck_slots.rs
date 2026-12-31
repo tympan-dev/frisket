@@ -228,6 +228,7 @@ fn place_generic_slot(
             headers,
             aligns,
             rows,
+            ..
         } = &b.kind
         {
             let measure = rect.x1 - rect.x0;

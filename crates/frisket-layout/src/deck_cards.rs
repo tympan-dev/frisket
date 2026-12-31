@@ -193,7 +193,7 @@ fn extract_card<'a>(
     };
     let title = match attrs.get("title") {
         Some(AttrValue::Str(t)) => typeset_prose(t),
-        _ => "Card".to_owned(),
+        _ => String::new(),
     };
     (role, metric, title, kids)
 }

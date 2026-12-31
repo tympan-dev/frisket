@@ -5,13 +5,15 @@ use std::collections::BTreeMap;
 use frisket_model::ast::{
     AttrValue, Block, BlockKind, ContainerKind, Inline, LeafKind, TableAlign,
 };
-use frisket_model::diag::Diagnostic;
+use frisket_model::diag::{Diagnostic, Fix};
 
 use crate::attrs::{
     err, ordered_prefix_len, parse_id_and_attrs, span_from, split_first_word, starts_with_raw_html,
 };
-use crate::inline::parse_inlines;
+use crate::inline::{parse_inlines, refuse_inner_directive};
+use crate::near::nearest;
 use crate::parse::{LineRec, line_span, parse_blocks};
+use crate::schema::{PLACES, check_attrs};
 
 pub(crate) fn parse_directive(
     src: &str,
@@ -32,7 +34,19 @@ pub(crate) fn parse_directive(
         return None;
     }
     let (kind_str, rest) = split_first_word(header);
-    let (id, attrs) = parse_id_and_attrs(rest, header_line.start, diags);
+    let (word_at, rest_at) = (
+        header_line.text.find(kind_str).unwrap_or(0),
+        header_line.text.trim_end().len() - rest.len(),
+    );
+    let known =
+        container_kind(kind_str).is_some() || leaf_kind(kind_str).is_some() || kind_str == "table";
+    if !known {
+        diags.push(unknown_directive(kind_str, header_line.start + word_at));
+        *pos += 1;
+        return None;
+    }
+    let raw = parse_id_and_attrs(rest, header_line.start + rest_at, diags);
+    let (id, attrs) = check_attrs(kind_str, raw, diags);
     if let Some(ckind) = container_kind(kind_str) {
         return Some(parse_container_dir(
             src,
@@ -46,26 +60,36 @@ pub(crate) fn parse_directive(
             diags,
         ));
     }
-    if let Some(lkind) = leaf_kind(kind_str) {
-        return Some(parse_leaf_dir(
-            src,
-            lines,
-            pos,
-            header_line,
-            lkind,
-            id,
-            attrs,
-            diags,
-        ));
+    if kind_str == "table" {
+        return parse_table_dir(lines, pos, id, attrs, diags);
     }
-    diags.push(err(
+    leaf_kind(kind_str).map(|lkind| parse_leaf_dir(pos, header_line, lkind, id, attrs))
+}
+
+fn unknown_directive(word: &str, lo: usize) -> Diagnostic {
+    let names: Vec<&str> = PLACES
+        .iter()
+        .map(|p| p.name)
+        .filter(|n| container_kind(n).is_some() || leaf_kind(n).is_some() || *n == "table")
+        .collect();
+    let span = span_from(lo, lo + word.len());
+    let near = nearest(word, &names);
+    let hint = near.map_or_else(String::new, |n| format!("; did you mean `{n}`?"));
+    let fixes = near
+        .map(|n| {
+            vec![Fix {
+                description: format!("rename `{word}` to `{n}`"),
+                span,
+                replacement: n.to_owned(),
+            }]
+        })
+        .unwrap_or_default();
+    err(
         "S009",
-        &format!("unknown directive `::: {kind_str}`"),
-        Some(line_span(header_line)),
-        Vec::new(),
-    ));
-    *pos += 1;
-    None
+        &format!("unknown directive `::: {word}`{hint}"),
+        Some(span),
+        fixes,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -106,57 +130,72 @@ fn parse_container_dir(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn parse_leaf_dir(
-    src: &str,
-    lines: &[LineRec<'_>],
     pos: &mut usize,
     header_line: LineRec<'_>,
     kind: LeafKind,
     id: Option<String>,
     attrs: BTreeMap<String, AttrValue>,
-    diags: &mut Vec<Diagnostic>,
 ) -> Block {
     *pos += 1;
-    if kind != LeafKind::Table {
-        return Block {
-            span: line_span(header_line),
-            kind: BlockKind::Leaf {
-                kind,
-                id,
-                attrs,
-                body: None,
-            },
-        };
-    }
-    let body_start = lines.get(*pos).map_or(src.len(), |l| l.start);
-    let closed = (*pos..lines.len()).find(|&idx| lines[idx].text.trim() == ":::");
-    let (body, end_byte) = match closed {
-        Some(close_idx) => {
-            *pos = close_idx + 1;
-            (
-                Some(src[body_start..lines[close_idx].start].to_owned()),
-                lines[close_idx].end,
-            )
-        }
-        None => {
-            diags.push(err(
-                "S004",
-                "unclosed `::: table` directive (missing closing `:::`)",
-                Some(line_span(header_line)),
-                Vec::new(),
-            ));
-            (None, header_line.end)
-        }
-    };
     Block {
-        span: span_from(header_line.start, end_byte),
+        span: line_span(header_line),
         kind: BlockKind::Leaf {
             kind,
             id,
             attrs,
-            body,
+            body: None,
         },
+    }
+}
+
+/// `::: table id { caption = "..." }`, one pipe table, `:::`: the way to name a table.
+fn parse_table_dir(
+    lines: &[LineRec<'_>],
+    pos: &mut usize,
+    id: Option<String>,
+    mut attrs: BTreeMap<String, AttrValue>,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<Block> {
+    let header = lines[*pos];
+    *pos += 1;
+    skip_blank(lines, pos);
+    let table = (*pos < lines.len() && is_pipe_table_start(lines, *pos))
+        .then(|| parse_pipe_table(lines, pos, diags));
+    skip_blank(lines, pos);
+    let end = lines.get(*pos).filter(|l| l.text.trim() == ":::");
+    let (Some(mut table), Some(end)) = (table, end) else {
+        diags.push(err(
+            "S017",
+            "`::: table` holds one pipe table and closes with `:::`",
+            Some(line_span(header)),
+            Vec::new(),
+        ));
+        while *pos < lines.len() && lines[*pos].text.trim() != ":::" {
+            *pos += 1;
+        }
+        *pos += 1;
+        return None;
+    };
+    *pos += 1;
+    table.span = span_from(header.start, end.end);
+    if let BlockKind::PipeTable {
+        id: table_id,
+        caption,
+        ..
+    } = &mut table.kind
+    {
+        *table_id = id;
+        if let Some(AttrValue::Str(words)) = attrs.remove("caption") {
+            *caption = Some(words);
+        }
+    }
+    Some(table)
+}
+
+fn skip_blank(lines: &[LineRec<'_>], pos: &mut usize) {
+    while *pos < lines.len() && lines[*pos].text.trim().is_empty() {
+        *pos += 1;
     }
 }
 
@@ -182,7 +221,6 @@ fn leaf_kind(s: &str) -> Option<LeafKind> {
         "figure" => Some(LeafKind::Figure),
         "asset" => Some(LeafKind::Asset),
         "divider" => Some(LeafKind::Divider),
-        "table" => Some(LeafKind::Table),
         _ => None,
     }
 }
@@ -209,13 +247,28 @@ pub(crate) fn parse_pipe_table(
     let mut rows = Vec::new();
     while *pos < lines.len() && lines[*pos].text.starts_with('|') && lines[*pos].text.ends_with('|')
     {
-        rows.push(parse_pipe_row(lines[*pos], diags));
+        let row = parse_pipe_row(lines[*pos], diags);
+        if row.len() > headers.len() {
+            diags.push(err(
+                "S017",
+                &format!(
+                    "this row has {} cells and the header {}; the cells past the last column would not be drawn (write a `|` inside a cell as words)",
+                    row.len(),
+                    headers.len()
+                ),
+                Some(line_span(lines[*pos])),
+                Vec::new(),
+            ));
+        }
+        rows.push(row);
         end_byte = lines[*pos].end;
         *pos += 1;
     }
     Block {
         span: span_from(start_byte, end_byte),
         kind: BlockKind::PipeTable {
+            id: None,
+            caption: None,
             headers,
             aligns,
             rows,
@@ -224,11 +277,16 @@ pub(crate) fn parse_pipe_table(
 }
 
 fn parse_pipe_row(line: LineRec<'_>, diags: &mut Vec<Diagnostic>) -> Vec<Vec<Inline>> {
-    line.text
-        .trim_start_matches('|')
+    let inner = line.text.trim_start_matches('|');
+    let mut at = line.start + line.text.len() - inner.len();
+    inner
         .trim_end_matches('|')
         .split('|')
-        .map(|cell| parse_inlines(cell.trim(), line.start, diags))
+        .map(|cell| {
+            let lo = at + cell.len() - cell.trim_start().len();
+            at += cell.len() + 1;
+            parse_inlines(cell.trim(), lo, diags)
+        })
         .collect()
 }
 
@@ -324,9 +382,25 @@ pub(crate) fn parse_paragraph(
     let start_byte = lines[*pos].start;
     let mut end_byte = lines[*pos].end;
     let mut para_text = String::new();
+    if lines[*pos].text.starts_with("{#") {
+        diags.push(err(
+            "S017",
+            "an `{#id}` stands on a heading or `$$` line; a table takes its id from `::: table id` around it",
+            Some(line_span(lines[*pos])),
+            Vec::new(),
+        ));
+    }
     while *pos < lines.len() {
         let cur = lines[*pos];
         let t = cur.text.trim();
+        if cur.text.starts_with(": ") {
+            diags.push(err(
+                "S017",
+                "definition lists are not set; write `**Term.** meaning`, or a two-column table",
+                Some(line_span(cur)),
+                Vec::new(),
+            ));
+        }
         if t.is_empty()
             || (stop_on_close_dir && t == ":::")
             || starts_block(cur.text)
@@ -335,6 +409,7 @@ pub(crate) fn parse_paragraph(
             break;
         }
         if !para_text.is_empty() {
+            refuse_inner_directive(cur.text, cur.start, diags);
             para_text.push(' ');
         }
         para_text.push_str(cur.text);

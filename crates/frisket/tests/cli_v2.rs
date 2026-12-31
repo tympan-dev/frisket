@@ -164,3 +164,23 @@ fn a_replaced_output_keeps_its_permissions() {
     }
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn cli_text_report_gives_file_line_column_and_the_fix() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-places");
+    fs::create_dir_all(&dir).expect("mkdir");
+    let path = dir.join("doc.md");
+    fs::write(
+        &path,
+        "# Title\n\n::: callout { frobnicate = 3 }\nBody.\n:::\n",
+    )
+    .expect("write");
+    let out = Command::new(frisket_bin())
+        .args(["check", path.to_str().expect("path"), "--format", "text"])
+        .output()
+        .expect("run check");
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stdout);
+    let place = format!("{}:3:15: [S015] Error:", path.display());
+    assert!(text.contains(&place), "{text}");
+}

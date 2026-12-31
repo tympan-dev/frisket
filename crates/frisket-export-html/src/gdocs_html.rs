@@ -57,9 +57,6 @@ pub(crate) fn render_block_html(
             out.push_str("</p>");
         }
         PlacedKind::Code { lang, lines } => render_code_html(lang.as_deref(), lines, kit, out),
-        PlacedKind::Math { number, body, .. } => {
-            render_math_html(number.as_deref(), body, kit, out)
-        }
         PlacedKind::Callout {
             role,
             title,
@@ -230,28 +227,6 @@ fn render_code_html(lang: Option<&str>, lines: &[String], kit: &KitSpec, out: &m
         "<p dir=\"ltr\" style=\"margin:0;line-height:1.42;font-family:{mf};font-size:9pt;color:{};\"><span style=\"font-family:{mf};font-size:9pt;font-weight:400;color:{};white-space:pre-wrap;\">{body}</span></p></td>",
         kit.palette.ink_hex, kit.palette.ink_hex
     ));
-    out.push_str("</tr></table>");
-}
-
-fn render_math_html(number: Option<&str>, body: &str, kit: &KitSpec, out: &mut String) {
-    let mf = mono_font(kit);
-    let hf = heading_font(kit);
-    let surf = &kit.palette.surface_hex;
-    out.push_str(&format!(
-        "<table style=\"width:100%;border-collapse:collapse;border:0pt solid {surf};margin:8pt 0;\"><tr>"
-    ));
-    out.push_str(&format!(
-        "<td style=\"background-color:{surf};border:0pt solid {surf};padding:10pt 14pt;\"><p dir=\"ltr\" style=\"margin:0;\"><span style=\"font-family:{mf};font-size:10pt;color:{};background-color:transparent;\">{}</span></p></td>",
-        kit.palette.ink_hex,
-        escape_html(body)
-    ));
-    if let Some(num) = number {
-        out.push_str(&format!(
-            "<td style=\"width:44pt;background-color:{surf};border:0pt solid {surf};padding:10pt 12pt;text-align:right;\"><p dir=\"ltr\" style=\"margin:0;text-align:right;\"><span style=\"font-family:{hf};font-size:9.5pt;color:{};background-color:transparent;\">{}</span></p></td>",
-            kit.palette.muted_hex,
-            escape_html(num)
-        ));
-    }
     out.push_str("</tr></table>");
 }
 
