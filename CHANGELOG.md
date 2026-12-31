@@ -4,6 +4,14 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+### Breaking
+
+- **An attribute that would be ignored is an error (`#54`):** An unknown key, a value of the wrong
+  kind, a key given twice, an id on something nothing can refer to, attributes on a code fence or a
+  heading, and text after `$$` were accepted and dropped. They are refused (`S015`, `S016`, `S007`),
+  with the nearest accepted name. Every error has a place, and the text report prints it as
+  `file:line:column`, with its fixes.
+
 ### Changed
 
 - **Tympan `v0.12.2` and Tauten `v2.10.0`:** The library and the checks run on them. Nothing in the

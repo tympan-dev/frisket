@@ -6,6 +6,7 @@ pub mod before;
 pub mod deck_pipe;
 pub mod fix;
 pub mod guide;
+mod place;
 pub mod reconcile;
 mod tympan_bridge;
 
@@ -22,7 +23,7 @@ use frisket_kit::{
 use frisket_layout::layout_document;
 use frisket_layout::measure::FontBundle;
 use frisket_model::ast::{AttrValue, Block, BlockKind, Document, Inline};
-use frisket_model::diag::{Diagnostic, Fix, Report, Severity};
+use frisket_model::diag::{Diagnostic, Report};
 use frisket_model::layout::{AssetMap, KitSpec, PlacedDoc};
 use frisket_model::patch::{LiveSnapshot, PatchBundle};
 use frisket_model::span::Span;
@@ -124,6 +125,7 @@ fn evaluate_with_tympan(
     let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
     let (doc_opt, mut diags) = parse_document(src);
     let Some(doc) = doc_opt else {
+        place::place_findings(src, &mut diags);
         return (
             None,
             Report::new("frisket".to_owned(), 0, Vec::new(), diags),
@@ -142,12 +144,18 @@ fn evaluate_with_tympan(
     diags.extend(layout_diags);
 
     let pages = plan_pdf_pages(&placed);
+    place::place_findings(src, &mut diags);
     let report = Report::new(kit.name.clone(), pages, reading, diags);
     let out_doc = if report.ok { Some(placed) } else { None };
     (out_doc, report, compiled)
 }
 
-fn check_doc_roles(src: &str, doc: &Document, kit: &KitSpec, diags: &mut Vec<Diagnostic>) {
+pub(crate) fn check_doc_roles(
+    src: &str,
+    doc: &Document,
+    kit: &KitSpec,
+    diags: &mut Vec<Diagnostic>,
+) {
     for b in &doc.blocks {
         check_block_roles(src, b, kit, diags);
     }
@@ -215,8 +223,8 @@ fn check_inline_roles(
     for inline in inlines {
         match inline {
             Inline::RoleSpan { attrs, text } => {
-                for (key, val) in attrs {
-                    check_role_span_attr(src, key, val, kit, span, diags);
+                for val in attrs.values() {
+                    check_role_span_value(src, val, kit, span, diags);
                 }
                 check_inline_roles(src, text, kit, span, diags);
             }
@@ -228,41 +236,19 @@ fn check_inline_roles(
     }
 }
 
-fn check_role_span_attr(
+fn check_role_span_value(
     src: &str,
-    key: &str,
     val: &AttrValue,
     kit: &KitSpec,
     span: Span,
     diags: &mut Vec<Diagnostic>,
 ) {
-    if matches!(key, "badge" | "service" | "code" | "chip") {
-        if let AttrValue::Ident(r) | AttrValue::Str(r) = val
-            && let Some(d) = check_role_name(r, kit, Some(find_token_span(src, span, r)))
-        {
-            diags.push(d);
-        }
-        return;
+    // The parser admits only the four role keys on a span.
+    if let AttrValue::Ident(r) | AttrValue::Str(r) = val
+        && let Some(d) = check_role_name(r, kit, Some(find_token_span(src, span, r)))
+    {
+        diags.push(d);
     }
-    let key_span = find_token_span(src, span, key);
-    let fixes = if key == "role" {
-        vec![Fix {
-            description: "replace inline `role` attribute with `service`".to_owned(),
-            span: key_span,
-            replacement: "service".to_owned(),
-        }]
-    } else {
-        Vec::new()
-    };
-    diags.push(Diagnostic {
-        code: "K005".to_owned(),
-        severity: Severity::Error,
-        message: format!(
-            "unknown inline span attribute `{key}`; expected `badge`, `service`, `code`, or `chip`"
-        ),
-        span: Some(key_span),
-        fixes,
-    });
 }
 
 /// Format a Frisket Mark document canonically.

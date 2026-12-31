@@ -10,7 +10,8 @@ use frisket_model::diag::{Diagnostic, Report, Severity};
 use frisket_model::layout::AssetMap;
 use frisket_source::{check_semantics, parse_document};
 
-use crate::{layout_fonts_for, pdf_fonts_for, tympan_bridge};
+use crate::place::place_findings;
+use crate::{check_doc_roles, layout_fonts_for, pdf_fonts_for, tympan_bridge};
 
 /// Check a `kind = "deck"` Frisket Mark document end-to-end with assets.
 #[tauten::pure]
@@ -75,6 +76,7 @@ fn evaluate_deck(
     let compiled = tympan_bridge::compile_tympan_assets(assets, theme_str);
 
     let Some(doc) = doc_opt else {
+        place_findings(src, &mut diags);
         return (
             None,
             Report::new("frisket".to_owned(), 0, Vec::new(), diags),
@@ -101,6 +103,7 @@ fn evaluate_deck(
         doc.frontmatter.slide_size.as_deref(),
     );
     diags.extend(kit_diags);
+    check_doc_roles(src, &doc, &kit, &mut diags);
 
     let (placed, reading, layout_diags) = layout_deck(
         &doc,
@@ -113,6 +116,7 @@ fn evaluate_deck(
     diags.extend(layout_diags);
 
     let pages = placed.slides.len() as u32;
+    place_findings(src, &mut diags);
     let report = Report::new(kit.name.clone(), pages, reading, diags);
     let out = if report.ok { Some(placed) } else { None };
     (out, report, compiled)

@@ -5,13 +5,15 @@ use std::collections::BTreeMap;
 use frisket_model::ast::{
     AttrValue, Block, BlockKind, ContainerKind, Inline, LeafKind, TableAlign,
 };
-use frisket_model::diag::Diagnostic;
+use frisket_model::diag::{Diagnostic, Fix};
 
 use crate::attrs::{
     err, ordered_prefix_len, parse_id_and_attrs, span_from, split_first_word, starts_with_raw_html,
 };
 use crate::inline::parse_inlines;
+use crate::near::nearest;
 use crate::parse::{LineRec, line_span, parse_blocks};
+use crate::schema::{PLACES, check_attrs};
 
 pub(crate) fn parse_directive(
     src: &str,
@@ -32,7 +34,18 @@ pub(crate) fn parse_directive(
         return None;
     }
     let (kind_str, rest) = split_first_word(header);
-    let (id, attrs) = parse_id_and_attrs(rest, header_line.start, diags);
+    let (word_at, rest_at) = (
+        header_line.text.find(kind_str).unwrap_or(0),
+        header_line.text.trim_end().len() - rest.len(),
+    );
+    let known = container_kind(kind_str).is_some() || leaf_kind(kind_str).is_some();
+    if !known {
+        diags.push(unknown_directive(kind_str, header_line.start + word_at));
+        *pos += 1;
+        return None;
+    }
+    let raw = parse_id_and_attrs(rest, header_line.start + rest_at, diags);
+    let (id, attrs) = check_attrs(kind_str, raw, diags);
     if let Some(ckind) = container_kind(kind_str) {
         return Some(parse_container_dir(
             src,
@@ -46,26 +59,34 @@ pub(crate) fn parse_directive(
             diags,
         ));
     }
-    if let Some(lkind) = leaf_kind(kind_str) {
-        return Some(parse_leaf_dir(
-            src,
-            lines,
-            pos,
-            header_line,
-            lkind,
-            id,
-            attrs,
-            diags,
-        ));
-    }
-    diags.push(err(
+    leaf_kind(kind_str)
+        .map(|lkind| parse_leaf_dir(src, lines, pos, header_line, lkind, id, attrs, diags))
+}
+
+fn unknown_directive(word: &str, lo: usize) -> Diagnostic {
+    let names: Vec<&str> = PLACES
+        .iter()
+        .map(|p| p.name)
+        .filter(|n| container_kind(n).is_some() || leaf_kind(n).is_some())
+        .collect();
+    let span = span_from(lo, lo + word.len());
+    let near = nearest(word, &names);
+    let hint = near.map_or_else(String::new, |n| format!("; did you mean `{n}`?"));
+    let fixes = near
+        .map(|n| {
+            vec![Fix {
+                description: format!("rename `{word}` to `{n}`"),
+                span,
+                replacement: n.to_owned(),
+            }]
+        })
+        .unwrap_or_default();
+    err(
         "S009",
-        &format!("unknown directive `::: {kind_str}`"),
-        Some(line_span(header_line)),
-        Vec::new(),
-    ));
-    *pos += 1;
-    None
+        &format!("unknown directive `::: {word}`{hint}"),
+        Some(span),
+        fixes,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -224,11 +245,16 @@ pub(crate) fn parse_pipe_table(
 }
 
 fn parse_pipe_row(line: LineRec<'_>, diags: &mut Vec<Diagnostic>) -> Vec<Vec<Inline>> {
-    line.text
-        .trim_start_matches('|')
+    let inner = line.text.trim_start_matches('|');
+    let mut at = line.start + line.text.len() - inner.len();
+    inner
         .trim_end_matches('|')
         .split('|')
-        .map(|cell| parse_inlines(cell.trim(), line.start, diags))
+        .map(|cell| {
+            let lo = at + cell.len() - cell.trim_start().len();
+            at += cell.len() + 1;
+            parse_inlines(cell.trim(), lo, diags)
+        })
         .collect()
 }
 

@@ -5,8 +5,11 @@
 mod attrs;
 mod blocks;
 pub mod fmt;
+pub mod frontmatter;
 mod inline;
+mod near;
 pub mod parse;
+pub mod schema;
 pub mod sema;
 pub mod typst;
 

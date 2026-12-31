@@ -12,6 +12,8 @@
 
 document       = [ frontmatter ] , { blank | block } , EOF ;
 
+(* The keys are `title`, `subtitle`, `kit`, `page`, `kind`, `theme`, `slide_size`,   *)
+(* `columns`, `numbering`, `[cite]` and `[meta]`; another is `S005`.                 *)
 frontmatter    = "+++" , LF , toml_body , "+++" , LF ;
 
 block          = heading
@@ -62,7 +64,10 @@ ordered_item   = digits , ". " , inlines_nonempty , LF , { "  " , ( block | pros
 paragraph      = prose_line , { prose_line } ;
 prose_line     = non_block_start_inlines , LF ;
 
-attrs          = "{" , [ ws ] , [ kv , { ( "," | SP ) , [ ws ] , kv } ] , [ ws ] , "}" ;
+(* Which keys a directive, a code fence or a span takes, their values, and where an   *)
+(* id may stand are one table: `crates/frisket-source/src/schema.rs`. Anything else   *)
+(* is an error (`S015`, `S016`; `K005` on a span).                                   *)
+attrs          = "{" , [ ws ] , [ kv , { "," , [ ws ] , kv } ] , [ ws ] , "}" ;
 kv             = ( "#" , id )
                | ( key , [ ws ] , "=" , [ ws ] , value ) ;
 value          = string_lit | int_lit | bool_lit | id ;

@@ -5,6 +5,7 @@ use frisket_model::diag::{Diagnostic, Fix};
 use frisket_model::span::Span;
 
 use crate::attrs::{err, parse_id_and_attrs, span_from, starts_with_raw_html};
+use crate::schema::check_attrs;
 
 pub(crate) fn parse_inlines(
     text: &str,
@@ -18,7 +19,7 @@ pub(crate) fn parse_inlines(
 
     while i < bytes.len() {
         let b = bytes[i];
-        if b == b'\\' && i + 1 < bytes.len() {
+        if b == b'\\' && i + 1 < bytes.len() && bytes[i + 1].is_ascii() {
             buf.push(bytes[i + 1] as char);
             i += 2;
             continue;
@@ -189,7 +190,8 @@ fn parse_bracket(
             && let Some(close_cur) = text[after_idx + 1..].find('}')
         {
             let attr_src = &text[after_idx..=after_idx + 1 + close_cur];
-            let (_, attrs) = parse_id_and_attrs(attr_src, base_offset + after_idx, diags);
+            let raw = parse_id_and_attrs(attr_src, base_offset + after_idx, diags);
+            let (_, attrs) = check_attrs("span", raw, diags);
             let parsed = parse_inlines(inner, base_offset + i + 1, diags);
             return (
                 Some(Inline::RoleSpan {

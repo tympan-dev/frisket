@@ -134,7 +134,7 @@ fn cmd_check(args: &[String]) -> ExitCode {
     } else {
         check_source_with_assets(&src, &assets)
     };
-    print_report(path, &report, format);
+    print_report(path, &src, &report, format);
     if report.ok {
         ExitCode::SUCCESS
     } else {
@@ -171,7 +171,7 @@ fn cmd_fix(args: &[String]) -> ExitCode {
             println!("{json}");
         }
     } else {
-        print_report(path, &outcome.report, "text");
+        print_report(path, &outcome.fixed_source, &outcome.report, "text");
         println!(
             "  fixed: {} change(s) applied in {} round(s)",
             outcome.applied.len(),
@@ -200,7 +200,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     };
     let (formatted, report) = format_source(&src);
     let Some(out) = formatted else {
-        print_report(path, &report, "text");
+        print_report(path, &src, &report, "text");
         return ExitCode::from(1);
     };
     if check_only && out != src {
@@ -275,14 +275,14 @@ fn cmd_render(args: &[String]) -> ExitCode {
         (h.map(String::into_bytes), r)
     };
     let Some(bytes) = bytes_opt else {
-        print_report(path, &report, "text");
+        print_report(path, &src, &report, "text");
         return ExitCode::from(1);
     };
     if let Err(msg) = write_output(&out_path, &bytes) {
         eprintln!("frisket: {msg}");
         return ExitCode::from(2);
     }
-    print_report(path, &report, "text");
+    print_report(path, &src, &report, "text");
     ExitCode::SUCCESS
 }
 
@@ -319,6 +319,7 @@ fn cmd_reconcile(args: &[String]) -> ExitCode {
         );
         return ExitCode::from(2);
     }
+    let mut blame = (path.as_str(), src.clone());
     let (patch_opt, report) = if empty_mode {
         let (_, json_opt, r) = reconcile_doc_empty(&src, &assets, tab_opt.map(str::to_owned));
         (json_opt, r)
@@ -330,19 +331,23 @@ fn cmd_reconcile(args: &[String]) -> ExitCode {
                 return ExitCode::from(2);
             }
         };
-        reconcile_snapshot_json_for_tab(&snap_src, &src, &assets, tab_opt)
+        let (json, r) = reconcile_snapshot_json_for_tab(&snap_src, &src, &assets, tab_opt);
+        if r.diagnostics.iter().any(|d| d.code == "C005") {
+            blame = (sp, snap_src);
+        }
+        (json, r)
     } else {
         return ExitCode::from(2);
     };
     let Some(patch_json) = patch_opt else {
-        print_report(path, &report, "text");
+        print_report(blame.0, &blame.1, &report, "text");
         return ExitCode::from(1);
     };
     if let Err(msg) = write_output(&out_path, patch_json.as_bytes()) {
         eprintln!("frisket: {msg}");
         return ExitCode::from(2);
     }
-    print_report(path, &report, "text");
+    print_report(blame.0, &blame.1, &report, "text");
     ExitCode::SUCCESS
 }
 
@@ -368,7 +373,23 @@ pub(crate) fn parse_output_flag(args: &[String]) -> Option<PathBuf> {
     None
 }
 
-fn print_report(path: &str, report: &Report, format: &str) {
+/// The 1-based line and column (in characters) of byte `offset`.
+fn line_column(src: &str, offset: u32) -> (usize, usize) {
+    let at = usize::try_from(offset).unwrap_or(usize::MAX);
+    let before = src
+        .char_indices()
+        .take_while(|(idx, _)| *idx < at)
+        .map(|(_, ch)| ch);
+    before.fold((1, 1), |(line, column), ch| {
+        if ch == '\n' {
+            (line + 1, 1)
+        } else {
+            (line, column + 1)
+        }
+    })
+}
+
+fn print_report(path: &str, src: &str, report: &Report, format: &str) {
     if format == "text" {
         let status = if report.ok { "ok" } else { "FAILED" };
         println!(
@@ -382,7 +403,14 @@ fn print_report(path: &str, report: &Report, format: &str) {
             );
         }
         for d in &report.diagnostics {
-            println!("  [{}] {:?}: {}", d.code, d.severity, d.message);
+            let (line, column) = line_column(src, d.span.map_or(0, |s| s.lo));
+            println!(
+                "{path}:{line}:{column}: [{}] {:?}: {}",
+                d.code, d.severity, d.message
+            );
+            for fix in &d.fixes {
+                println!("    fix: {}", fix.description);
+            }
         }
     } else if let Ok(json) = serde_json::to_string_pretty(report) {
         println!("{json}");
