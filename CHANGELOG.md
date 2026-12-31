@@ -4,6 +4,8 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+## [1.3.1]
+
 ### Fixed
 
 - **Typst output is checked like the others (`#86`):** `render -o doc.typ` wrote the file for a document
