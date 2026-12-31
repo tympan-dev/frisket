@@ -12,6 +12,8 @@
 
 document       = [ frontmatter ] , { blank | block } , EOF ;
 
+(* The keys are `title`, `subtitle`, `kit`, `page`, `kind`, `theme`, `slide_size`,   *)
+(* `columns`, `numbering`, `[cite]` and `[meta]`; another is `S005`.                 *)
 frontmatter    = "+++" , LF , toml_body , "+++" , LF ;
 
 block          = heading
@@ -19,6 +21,7 @@ block          = heading
                | math_block
                | container_dir
                | leaf_dir
+               | table_dir
                | pipe_table
                | bullet_list
                | ordered_list
@@ -30,6 +33,9 @@ heading        = ( "#" | "##" | "###" ) , SP , inlines_nonempty ,
 code_fence     = "```" , [ lang , [ SP , attrs ] ] , LF ,
                  { raw_non_fence_line } , "```" , LF ;
 
+(* A formula is Tympan's subset of LaTeX (`tympan guide math`), set as a drawing; an *)
+(* `{#id}` numbers it. What cannot be set is `F004`; what is wider than the column   *)
+(* is `L014`.                                                                       *)
 math_block     = "$$" , [ SP , "{#" , id , "}" ] , LF ,
                  { raw_non_math_line } , "$$" , LF ;
 
@@ -41,13 +47,18 @@ container_kind = "callout" | "theorem" | "lemma" | "proof"
                | "decision" | "figure-grid"
                | "slide" | "slot" | "card" | "card-grid" | "notes" ;
 
-leaf_dir       = ":::" , SP , leaf_kind , [ SP , id ] , [ SP , attrs ] , LF
-               | ":::" , SP , "table" , [ SP , id ] , [ SP , attrs ] , LF ,
-                 toml_body ,
-                 ":::" , LF ;
+leaf_dir       = ":::" , SP , leaf_kind , [ SP , id ] , [ SP , attrs ] , LF ;
 
 leaf_kind      = "figure" | "asset" | "divider" ;
 
+(* The way to number a table and refer to it: `id` or `caption` puts "Table n" above. *)
+table_dir      = ":::" , SP , "table" , [ SP , id ] , [ SP , attrs ] , LF ,
+                 { blank } , pipe_table , { blank } ,
+                 ":::" , LF ;
+
+(* Text (a cell, a list item, a heading, a prose line) may not begin with `:::`:     *)
+(* a directive opens only on a line of its own (`S017`).                             *)
+(* A row with more cells than the header is an error.                                *)
 pipe_table     = pipe_row , pipe_align_row , { pipe_row } ;
 pipe_row       = "|" , cell_inlines , { "|" , cell_inlines } , "|" , LF ;
 pipe_align_row = "|" , align_cell , { "|" , align_cell } , "|" , LF ;
@@ -68,7 +79,10 @@ nested_item    = "  " , { " " } , ( bullet_item | ordered_item ) ;
 paragraph      = prose_line , { prose_line } ;
 prose_line     = non_block_start_inlines , LF ;
 
-attrs          = "{" , [ ws ] , [ kv , { ( "," | SP ) , [ ws ] , kv } ] , [ ws ] , "}" ;
+(* Which keys a directive, a code fence or a span takes, their values, and where an   *)
+(* id may stand are one table: `crates/frisket-source/src/schema.rs`. Anything else   *)
+(* is an error (`S015`, `S016`; `K005` on a span).                                   *)
+attrs          = "{" , [ ws ] , [ kv , { "," , [ ws ] , kv } ] , [ ws ] , "}" ;
 kv             = ( "#" , id )
                | ( key , [ ws ] , "=" , [ ws ] , value ) ;
 value          = string_lit | int_lit | bool_lit | id ;
@@ -84,8 +98,10 @@ inline         = text_run
                | "`"  , code_inline_chars , "`"
                | "$"  , math_inline_chars , "$"
                | "["  , inlines_nonempty  , "]" , ( "(" , url , ")" | attrs )
-               | "@"  , ref_ns , ":" , id
-               | "[^" , id , "]" ;
+               | "@"  , ref_ns , ":" , id ;
+
+(* `[^note]` is refused: footnotes are not set (`S017`). A `@sec:` reference reads as *)
+(* "Section n", or as the heading's title where headings are not numbered.           *)
 
 ref_ns         = "sec" | "fig" | "tbl" | "eq" | "thm" | "cite" ;
 

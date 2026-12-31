@@ -152,12 +152,6 @@ fn collect_kind_chars(kind: &PlacedKind, out: &mut BTreeMap<PdfFontSlot, BTreeSe
                 add_chars(out, PdfFontSlot::Mono, l);
             }
         }
-        PlacedKind::Math { number, body, .. } => {
-            add_chars(out, PdfFontSlot::Mono, body);
-            if let Some(n) = number {
-                add_chars(out, PdfFontSlot::HeadingRegular, n);
-            }
-        }
         PlacedKind::Callout {
             title, paragraphs, ..
         } => {

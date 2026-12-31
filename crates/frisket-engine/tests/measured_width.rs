@@ -15,7 +15,7 @@ use pdf::{Draw, draws};
 const KINDS: &str = "Plain words of text, **strong words of text**, *stressed words of text*, \
 `code words of text`, $E = m c^2 + \\frac{a}{b}$, a [linked run of words](https://example.invalid), \
 tied~words~here, [New badge]{ badge = jade }, [a queue name]{ service = iris }, see @sec:start and \
-@cite:ref and the note[^one] at the end of it.";
+@cite:ref at the end of it.";
 
 fn document(kit: &str) -> String {
     format!(

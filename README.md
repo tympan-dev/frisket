@@ -1,37 +1,34 @@
 # Frisket
 
-**A formally verified document typesetter for agents.** Companion to
+**A document typesetter for agents that says no rather than print something else.** Companion to
 [Tympan](https://github.com/tympan-dev/tympan).
 
 On a hand printing press, the *frisket* is the thin frame hinged directly to the *tympan*: it folds
 over the sheet to hold margins clean, mask stray ink, and keep every impression in exact register.
 
-**Frisket is Turing-incomplete by design, typographically complete over the Boxes-and-Glue and
-Integer Grid calculi, and translation-validated by a Lean-4 proved page and patch kernel.**
+Frisket is Turing-incomplete by design. A small kernel of yes/no checks and unit conversions is
+proved in Lean 4; the line breaker, the pagination, the parser and the exporters are not proved.
+[docs/spec/kernel.md](docs/spec/kernel.md) says which is which.
 
 ## What it does
 
 Write clean, git-diffable **Strict Semantic Markdown** (CommonMark inline prose + TOML frontmatter +
 typed `::: kind` blocks + embedded Tympan figures and raster assets), and compile to:
 
-1. **Native checked PDF (Docs & 16:9 Slide Decks)** — in-process vector Tympan figures,
-   deterministic Knuth–Plass line breaking, balanced ragged-right headings, penalty pagination,
-   2-column academic flow with numbered math (`$$ {#eq:id}`), bibliography (`@cite:key`), optical
-   hanging punctuation, 9 Swiss 16:9 slide templates (including KPI `metrics`), and a Lean-4 proof
-   of zero overfull lines, exact figure scaling/aspect/grid parity, and `2:3` optical vertical
-   slack (`38/38` Lean 4 kernel claims proved, `0` panics, `0` unsafe).
-2. **Pure-Rust `.docx` Documents & `.pptx` Slide Decks** — deterministic ZIP + OOXML WordprocessingML
-   & DrawingML in exact `sub / 4` EMUs and `sub / 2540` twips, explicit `<w:rFonts>` on every run
-   (`Plus Jakarta Sans`, `Inter`, `Source Serif 4`, `JetBrains Mono` — zero `Arial` fallback in
-   Google Docs), native Document Outline headings, colored service chips, proportional Pageless
-   tables, 288 DPI 3× PNG Tympan figures, native editable slide cards, and Speaker Notes — 100%
-   offline with zero network or external CLI dependencies.
-3. **Comment-safe Google Docs & Google Slides** — sub-paragraph UTF-16 diffing (`C001`/`C003`) and
-   Object-ID slide reconciliation (`ReplaceImageBlob`, `C002`), verified by a Lean-4 patch &
-   comment-survival kernel (`Proofs/Patch.lean`), driven via `@OnlyCurrentDoc` hybrid Apps Script
-   sidebars (`scripts/apps-script/`) or a local HTML Diff-Hunk Clipboard Workbench.
-4. **Calibrated HTML preview & deterministic `.typ` emitter** — instant local visual inspection
-   with diff-hunk copy buttons, 16:9 slide decks, and clean `.typ` Typst export.
+1. **PDF (documents and 16:9 slide decks)** — Tympan figures drawn in process as vectors,
+   Knuth–Plass line breaking, balanced headings, one or two columns, displayed formulas with
+   numbers, numbered tables, figures and theorems, references (`@cite:key`), and nine slide
+   templates (including `metrics`). A layout that fails a check is reported with a code instead of
+   written.
+2. **`.docx` and `.pptx`** — deterministic ZIP + OOXML written in Rust, fonts named on every run,
+   native Document Outline headings, colored service chips, 288 DPI PNG Tympan figures, editable
+   slide cards and speaker notes, offline with no external tools.
+3. **Google Docs and Google Slides updates** — UTF-16 diffing that refuses to remove the text an
+   open comment is anchored to (`C001`) and image replacement by Object ID on slides, applied by
+   `@OnlyCurrentDoc` Apps Script sidebars (`scripts/apps-script/`) or a local HTML clipboard
+   workbench.
+4. **HTML preview and a `.typ` emitter** — local visual inspection with copy buttons for changed
+   parts, and Typst export (formulas are passed through as written, not translated from TeX).
 
 ## Exact unit law
 
@@ -61,18 +58,19 @@ frisket (CLI) ─▶ frisket-engine ─▶ frisket-source ───────�
                                 └▶ frisket-export-html ────┘
 ```
 
-All 13 library crates are pure (`effects = []` in `tauten.v2.toml`), offline (`deny.toml`),
-panic-free (`deny_panics = true`, zero ratchet debt), and never depend on sibling stage crates
-(`allowed_deps`). `frisket-kernel` is `no_std`, integer-only, and dependency-free Rust
-translated to Lean 4 via Charon + Aeneas (`38/38` claims proved, `3` Alloy + `3` TLA+ bounded
-models calibrated).
+The library crates declare no effects (`effects = []` in `tauten.v2.toml`) and no panics
+(`deny_panics = true`), use no network (`deny.toml`), and stage crates do not depend on each other;
+`scripts/gate` enforces this. `frisket-kernel` is `no_std`, integer-only, dependency-free Rust,
+translated to Lean 4 by Charon + Aeneas, with 38 claims: each specifies one check or conversion
+over a few integers. Three Alloy and three TLA+ models check the designs of lowering, slide grids
+and live sync within bounds; they are not checks of the Rust code.
 
 ## Design
 
-See [docs/rfcs/README.md](docs/rfcs/README.md) for all ten accepted RFCs (`implementation: complete`),
-[docs/spec/grammar.ebnf](docs/spec/grammar.ebnf) for the formal LL(2) EBNF grammar, and
-[docs/spec/kernel.md](docs/spec/kernel.md) for the proved / model-checked / tested / trusted
-statement of record.
+See [docs/rfcs/README.md](docs/rfcs/README.md) for the RFCs,
+[docs/spec/grammar.ebnf](docs/spec/grammar.ebnf) for the grammar, and
+[docs/spec/kernel.md](docs/spec/kernel.md) for what is proved, model-checked, tested, or none of
+these.
 
 ## Install, Quickstart & Gate
 
@@ -82,6 +80,7 @@ Static Linux x86_64 musl binary (SHA-256 verified, zero runtime dependencies):
 $ curl -fsSL https://tympan.dev/install-frisket.sh | sh
 $ frisket guide                                       # Strict Semantic Markdown manual (docs)
 $ frisket guide slides                                # 16:9 slide deck manual
+$ frisket guide blocks                                # every block and attribute
 $ frisket render doc.md -o out.pdf                    # or .docx, .pptx, .html, .typ, .gdoc.json
 $ frisket apps-script docs --mode standalone -o ./gas # @OnlyCurrentDoc sidebar (baseline.json export + patch apply)
 $ frisket reconcile doc.md --snapshot baseline.json -o patch.json

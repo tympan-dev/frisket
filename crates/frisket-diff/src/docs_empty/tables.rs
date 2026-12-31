@@ -16,10 +16,9 @@ use crate::myers::utf16_len;
 use super::blocks::push_caption_para;
 use super::{EmittedElement, PendingImage, ensure_table_guard};
 
-pub(super) fn lower_code_or_math(
+pub(super) fn lower_code(
     header: Option<&str>,
     body: &str,
-    is_code: bool,
     kit: &KitSpec,
     elements: &mut Vec<EmittedElement>,
     table_ordinal: &mut u32,
@@ -30,13 +29,9 @@ pub(super) fn lower_code_or_math(
         _ => body.to_owned(),
     };
     let mut st = body_text_style(kit);
-    st.font_family = if is_code {
-        kit.fonts.mono.clone()
-    } else {
-        kit.fonts.math.clone()
-    };
+    st.font_family = kit.fonts.mono.clone();
     st.font_size_pt_x10 = sub_to_pt_x10(kit.scale.mono_size_sub).max(85);
-    st.is_code = is_code;
+    st.is_code = true;
     let total_w = sub_to_pt(kit.page.width_sub - 2 * kit.page.margin_x_sub).max(400);
     elements.push(EmittedElement::Table(NewTableSpec {
         insert_index: 1,

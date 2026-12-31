@@ -13,6 +13,7 @@ use crate::assets::{layout_figure_block, layout_figure_grid};
 use crate::balanced::break_balanced;
 use crate::knuth_plass::{Family, Setting, break_paragraph};
 use crate::list::{Indent, set_items};
+use crate::math::layout_formula;
 use crate::measure::{FaceKind, Measurer};
 use crate::microtype::typeset_prose;
 use crate::refs::{
@@ -28,6 +29,7 @@ pub(crate) struct Counters {
     pub(crate) h3: u32,
     pub(crate) fig: u32,
     pub(crate) eq: u32,
+    pub(crate) thm: u32,
 }
 
 pub(crate) struct MeasuredBlock {
@@ -101,18 +103,24 @@ pub(crate) fn measure_block(
         BlockKind::MathBlock { id, body } => {
             let number = id.as_ref().map(|_| {
                 counters.eq += 1;
-                format!("({})", counters.eq)
+                counters.eq
             });
+            let (height, kind) = layout_formula(
+                id.as_deref(),
+                body,
+                number,
+                bounds,
+                assets,
+                block.span,
+                diags,
+            );
             MeasuredBlock {
-                space_before: pt_to_sub(6),
-                space_after: pt_to_sub(10),
+                // The drawing carries its own margin.
+                space_before: 0,
+                space_after: pt_to_sub(4),
                 keep_with_next: false,
-                height: pt_to_sub(28),
-                kind: PlacedKind::Math {
-                    id: id.clone(),
-                    number,
-                    body: body.clone(),
-                },
+                height,
+                kind,
             }
         }
         BlockKind::Container {
@@ -145,7 +153,17 @@ pub(crate) fn measure_block(
             attrs,
             children,
             ..
-        } => measure_callout(*kind, attrs, children, measure, kit, refs, measurer),
+        } => {
+            let number = matches!(kind, ContainerKind::Theorem | ContainerKind::Lemma).then(|| {
+                counters.thm += 1;
+                counters.thm
+            });
+            let mut mb = measure_callout(*kind, attrs, children, measure, kit, refs, measurer);
+            if let (Some(n), PlacedKind::Callout { title, .. }) = (number, &mut mb.kind) {
+                *title = numbered_title(*kind, n, attrs);
+            }
+            mb
+        }
         BlockKind::Leaf {
             kind: LeafKind::Divider,
             ..
@@ -179,6 +197,7 @@ pub(crate) fn measure_block(
             headers,
             aligns,
             rows,
+            ..
         } => {
             let (col_widths, placed_rows, table_h) = solve_and_place_table(
                 headers, aligns, rows, measure, kit, refs, measurer, block.span, diags,
@@ -349,6 +368,19 @@ fn measure_callout(
             title,
             paragraphs,
         },
+    }
+}
+
+/// The head of a theorem or lemma, carrying the number references print.
+fn numbered_title(kind: ContainerKind, number: u32, attrs: &BTreeMap<String, AttrValue>) -> String {
+    let word = if kind == ContainerKind::Lemma {
+        "Lemma"
+    } else {
+        "Theorem"
+    };
+    match attrs.get("title") {
+        Some(AttrValue::Str(t)) => format!("{word} {number} ({})", typeset_prose(t)),
+        _ => format!("{word} {number}"),
     }
 }
 

@@ -160,7 +160,7 @@ pub(crate) fn align_paragraphs<'a>(
     pairs
 }
 
-/// Collects every table-backed block emitted by `docs_empty` (`[meta]`, `Code`, `Math`,
+/// Collects every table-backed block emitted by `docs_empty` (`[meta]`, `Code`,
 /// `Callout`, pipe `Table`, `FigureGrid`) in document order so table pairing never shifts.
 pub(crate) fn collect_target_tables(doc: &PlacedDoc, kit: &KitSpec) -> Vec<TargetTable> {
     let mut tables = Vec::new();
@@ -183,19 +183,6 @@ pub(crate) fn collect_target_tables(doc: &PlacedDoc, kit: &KitSpec) -> Vec<Targe
                 let txt = match lang.as_deref() {
                     Some(h) if !h.is_empty() => format!("{h}\n{body}"),
                     _ => body,
-                };
-                let mut cells = BTreeMap::new();
-                cells.insert((0, 0), txt);
-                tables.push(TargetTable {
-                    rows: 1,
-                    cols: 1,
-                    cells,
-                });
-            }
-            PlacedKind::Math { number, body, .. } => {
-                let txt = match number.as_deref() {
-                    Some(h) if !h.is_empty() => format!("{h}\n{body}"),
-                    _ => body.clone(),
                 };
                 let mut cells = BTreeMap::new();
                 cells.insert((0, 0), txt);

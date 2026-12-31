@@ -11,6 +11,9 @@ use frisket_model::ast::{
 };
 use frisket_model::diag::{Diagnostic, Severity};
 
+use crate::drawn::check_drawn;
+use frisket_model::span::Span;
+
 /// Validate heading steps, regular-tree containment, duplicate IDs, and typed `@ns:id` references.
 #[must_use]
 pub fn check_semantics(doc: &Document) -> Vec<Diagnostic> {
@@ -30,6 +33,10 @@ pub fn check_semantics(doc: &Document) -> Vec<Diagnostic> {
     );
 
     check_refs_in_blocks(&doc.blocks, &declared, &mut diags);
+    if doc.frontmatter.kind.as_deref() == Some("deck") {
+        refuse_deck_refs(&doc.blocks, &mut diags);
+    }
+    check_drawn(doc, &mut diags);
     diags
 }
 
@@ -121,7 +128,8 @@ fn collect_and_check_blocks(
                         declared,
                         diags,
                     );
-                } else {
+                } else if *kind != ContainerKind::FigureGrid {
+                    // The figures of a grid are lettered, not numbered: nothing refers to one.
                     collect_and_check_blocks(children, child_role, prev_heading, declared, diags);
                 }
             }
@@ -132,10 +140,14 @@ fn collect_and_check_blocks(
             } => {
                 let ns = match kind {
                     LeafKind::Figure | LeafKind::Asset => RefNamespace::Fig,
-                    LeafKind::Table => RefNamespace::Tbl,
                     LeafKind::Divider => RefNamespace::Sec,
                 };
                 register_id(ns, id_str, block.span, declared, diags);
+            }
+            BlockKind::PipeTable {
+                id: Some(id_str), ..
+            } => {
+                register_id(RefNamespace::Tbl, id_str, block.span, declared, diags);
             }
             _ => {}
         }
@@ -145,7 +157,7 @@ fn collect_and_check_blocks(
 fn register_id(
     ns: RefNamespace,
     id: &str,
-    span: frisket_model::span::Span,
+    span: Span,
     declared: &mut BTreeSet<(RefNamespace, String)>,
     diags: &mut Vec<Diagnostic>,
 ) {
@@ -160,32 +172,22 @@ fn register_id(
     }
 }
 
-fn check_refs_in_blocks(
-    blocks: &[Block],
-    declared: &BTreeSet<(RefNamespace, String)>,
-    diags: &mut Vec<Diagnostic>,
-) {
+/// Every reference in running text, with its place.
+fn refs_in_blocks<'a>(blocks: &'a [Block], out: &mut Vec<(RefNamespace, &'a str, Span)>) {
     for block in blocks {
         match &block.kind {
             BlockKind::Heading { inlines, .. } | BlockKind::Paragraph { inlines } => {
-                check_refs_in_inlines(inlines, declared, diags);
+                refs_in_inlines(inlines, out);
             }
-            BlockKind::Container { children, .. } => {
-                check_refs_in_blocks(children, declared, diags);
-            }
+            BlockKind::Container { children, .. } => refs_in_blocks(children, out),
             BlockKind::PipeTable { headers, rows, .. } => {
-                for cell in headers {
-                    check_refs_in_inlines(cell, declared, diags);
-                }
-                for row in rows {
-                    for cell in row {
-                        check_refs_in_inlines(cell, declared, diags);
-                    }
+                for cell in headers.iter().chain(rows.iter().flatten()) {
+                    refs_in_inlines(cell, out);
                 }
             }
             BlockKind::List { items, .. } => {
                 for item in items {
-                    check_refs_in_inlines(&item.inlines, declared, diags);
+                    refs_in_inlines(&item.inlines, out);
                 }
             }
             _ => {}
@@ -193,30 +195,54 @@ fn check_refs_in_blocks(
     }
 }
 
-fn check_refs_in_inlines(
-    inlines: &[Inline],
-    declared: &BTreeSet<(RefNamespace, String)>,
-    diags: &mut Vec<Diagnostic>,
-) {
+fn refs_in_inlines<'a>(inlines: &'a [Inline], out: &mut Vec<(RefNamespace, &'a str, Span)>) {
     for inline in inlines {
         match inline {
             Inline::Strong(inner)
             | Inline::Emph(inner)
             | Inline::Link { text: inner, .. }
-            | Inline::RoleSpan { text: inner, .. } => {
-                check_refs_in_inlines(inner, declared, diags);
-            }
-            Inline::CrossRef { ns, id, span } if !declared.contains(&(*ns, id.clone())) => {
-                diags.push(Diagnostic {
-                    code: "R003".to_owned(),
-                    severity: Severity::Error,
-                    message: format!("unresolved reference `@{}:{id}`", ns_str(*ns)),
-                    span: Some(*span),
-                    fixes: Vec::new(),
-                });
-            }
+            | Inline::RoleSpan { text: inner, .. } => refs_in_inlines(inner, out),
+            Inline::CrossRef { ns, id, span } => out.push((*ns, id.as_str(), *span)),
             _ => {}
         }
+    }
+}
+
+fn check_refs_in_blocks(
+    blocks: &[Block],
+    declared: &BTreeSet<(RefNamespace, String)>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let mut refs = Vec::new();
+    refs_in_blocks(blocks, &mut refs);
+    for (ns, id, span) in refs {
+        if !declared.contains(&(ns, id.to_owned())) {
+            diags.push(Diagnostic {
+                code: "R003".to_owned(),
+                severity: Severity::Error,
+                message: format!("unresolved reference `@{}:{id}`", ns_str(ns)),
+                span: Some(span),
+                fixes: Vec::new(),
+            });
+        }
+    }
+}
+
+/// Slides number nothing and carry no reference list, so a reference would be printed as source.
+fn refuse_deck_refs(blocks: &[Block], diags: &mut Vec<Diagnostic>) {
+    let mut refs = Vec::new();
+    refs_in_blocks(blocks, &mut refs);
+    for (ns, id, span) in refs {
+        diags.push(Diagnostic {
+            code: "R005".to_owned(),
+            severity: Severity::Error,
+            message: format!(
+                "`@{}:{id}` cannot be set on a slide: slides number nothing and list no sources; write it in words",
+                ns_str(ns)
+            ),
+            span: Some(span),
+            fixes: Vec::new(),
+        });
     }
 }
 

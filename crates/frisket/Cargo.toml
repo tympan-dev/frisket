@@ -1,6 +1,6 @@
 [package]
 name = "frisket"
-description = "Frisket CLI — formally verified document typesetter for agents."
+description = "Frisket CLI — checked document and slide typesetter for agents."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

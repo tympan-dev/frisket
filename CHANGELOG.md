@@ -4,6 +4,61 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+
+- **A guide that covers the language (`#55`):** `frisket guide blocks` lists every kind of block and
+  attribute, and every example of the three guides is checked and rendered by a test. A checklist, a
+  definition list or an unknown guide topic is answered with what to write instead. `~` in a title,
+  caption or metric is a space, no longer printed, and a title slide's accent bar no longer crosses
+  its title in PDF.
+- **Displayed formulas are typeset (`#50`):** A `$$` block was printed as typewriter source. It is set
+  as mathematics (the LaTeX subset of `tympan guide math`) in every output, with its number beside
+  it; a formula that cannot be set is refused (`F004`), as is one wider than the column (`L014`).
+- **Named tables (`#50`):** `::: table id { caption = "..." }` around a pipe table prints "Table n"
+  above it and `@tbl:id` refers to it. It drew an empty box and dropped the table.
+- **A list of references (`#50`):** The sources of `[cite]` are listed at the end of a document; the
+  numbers `@cite:key` printed led nowhere.
+
+### Fixed
+
+- **No table edit is lost in a Docs patch (`#72`):** Where a live cell holds several paragraphs, an
+  edit across their ends was left out of the patch and the run was `ok`. It is refused (`C003`) with
+  its row and column and what to do.
+
+### Claims
+
+- **The README and `docs/spec/kernel.md` claim what is so (`#47`):** "formally verified", "zero
+  overfull lines", `batchUpdate` replay equivalence, table column fit, byte-span partition, optical
+  hanging punctuation, ink containment and the PDF pixel audit are no longer claimed. The 38 proved
+  claims are each about one function, listed with where its answer is used.
+
+### Breaking
+
+- **Source text is no longer printed for what is not set (`#50`):** Footnotes, a stray `{#id}` line,
+  a table row with more cells than its header (the extra cells were dropped), and references on
+  slides are refused at their place (`S017`, `R005`). A `@sec:` reference to a heading without a
+  number reads as the heading's title, not "Section 2", and theorems and lemmas are numbered in
+  their titles.
+
+- **An attribute that would be ignored is an error (`#54`):** An unknown key, a value of the wrong
+  kind, a key given twice, an id on something nothing can refer to, attributes on a code fence or a
+  heading, and text after `$$` were accepted and dropped. They are refused (`S015`, `S016`, `S007`),
+  with the nearest accepted name. Every error has a place, and the text report prints it as
+  `file:line:column`, with its fixes.
+- **A dark theme on a document is refused (`#64`):** `theme = "dark"` was accepted and the page came
+  out white. It is now an error that says what to write instead, as are the other frontmatter keys a
+  document or a deck does not draw: `slide_size`, a `subtitle` without a `title` and `columns` above
+  2 on a document; `page`, `columns`, `numbering` and `[meta]` on a deck.
+- **A directive inside a table cell is refused (`#51`):** `| ::: figure ... |` printed the words of
+  the directive. A directive in a cell, a list item, a heading or an indented line is now an error at
+  its place (`S017`).
+- **No content is left out and no slide comes out blank (`#53`):** A `title` slide without a title
+  now takes the deck's `title` and `subtitle`, and a slide with nothing on it is refused (`L013`).
+  A block that a slide template or a box would not draw (a list in a callout, prose on a `title`
+  slide, a second figure on one side, a `card` in a document) was left out without a word; it is
+  refused at its place (`R006`, `S010`). Speaker notes now keep their lists, and a card without a
+  title no longer reads "Card".
+
 ### Changed
 
 - **Tympan `v0.12.2` and Tauten `v2.10.0`:** The library and the checks run on them. Nothing in the

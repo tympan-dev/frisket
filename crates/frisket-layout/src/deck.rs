@@ -5,7 +5,7 @@ use frisket_kernel::slide::{
     SLIDE_TEXT_BODY, SLIDE_TEXT_CAPTION, SLIDE_TEXT_CARD, slide_rects_disjoint, slide_type_size_ok,
 };
 use frisket_kernel::typeset::Rect;
-use frisket_model::ast::{AttrValue, Block, BlockKind, ContainerKind, Document};
+use frisket_model::ast::{AttrValue, BlockKind, ContainerKind, Document};
 use frisket_model::deck::{
     DeckTheme, PlacedDeck, PlacedSlide, PlacedSlideElement, SlideElementKind, SlideSize,
     SlideTemplate,
@@ -16,12 +16,12 @@ use frisket_model::span::Span;
 
 use crate::balanced::break_balanced;
 use crate::deck_cards::place_card_grid;
+use crate::deck_parts::{SlideParts, blank, check_slide_shows_something, slide_parts};
 use crate::deck_slots::{
     place_figure_slide, place_hero_slide, place_split_slide, place_table_slide,
 };
 use crate::measure::{FaceKind, FontBundle, Measurer};
-use crate::microtype::typeset_prose;
-use crate::refs::{RefLabels, flatten_runs, inlines_to_runs};
+use crate::refs::RefLabels;
 
 /// Lay out a `kind = "deck"` Frisket Mark document onto a fixed 16:9 Swiss grid.
 #[must_use]
@@ -62,7 +62,7 @@ pub fn layout_deck(
     let mut slides = Vec::new();
     let mut reading = Vec::new();
 
-    for (idx, block) in doc.blocks.iter().enumerate() {
+    for block in &doc.blocks {
         if let BlockKind::Container {
             kind: ContainerKind::Slide,
             id,
@@ -73,8 +73,9 @@ pub fn layout_deck(
             let slide_num = (slides.len() + 1) as u32;
             let slide_id = id.clone().unwrap_or_else(|| format!("slide-{slide_num}"));
             let tmpl = parse_template(attrs, slide_num, block.span, &mut diags);
+            let parts = slide_parts(doc, tmpl, attrs, children, &refs);
             let slide = layout_single_slide(
-                slide_num, slide_id, tmpl, attrs, children, bounds, kit, &refs, &measurer, assets,
+                slide_num, slide_id, tmpl, attrs, parts, bounds, kit, &refs, &measurer, assets,
                 block.span, &mut diags,
             );
             let fill_pct = estimate_slide_fill(&slide, bounds);
@@ -92,18 +93,12 @@ pub fn layout_deck(
                     slide.word_count
                 ),
             });
+            check_slide_shows_something(&slide, block.span, &mut diags);
             slides.push(slide);
-        } else if idx == 0 && doc.frontmatter.title.is_some() {
-            diags.push(Diagnostic {
-                code: "S010".to_owned(),
-                severity: Severity::Error,
-                message:
-                    "top-level blocks in `kind = \"deck\"` must be inside `::: slide` containers"
-                        .to_owned(),
-                span: Some(block.span),
-                fixes: Vec::new(),
-            });
         }
+    }
+    if slides.is_empty() {
+        diags.push(blank("the deck has no `::: slide`".to_owned(), None));
     }
 
     (
@@ -185,7 +180,7 @@ fn layout_single_slide(
     id: String,
     template: SlideTemplate,
     attrs: &std::collections::BTreeMap<String, AttrValue>,
-    children: &[Block],
+    parts: SlideParts<'_>,
     bounds: Rect,
     kit: &KitSpec,
     refs: &RefLabels,
@@ -194,7 +189,7 @@ fn layout_single_slide(
     span: Span,
     diags: &mut Vec<Diagnostic>,
 ) -> PlacedSlide {
-    let (raw_title, subtitle, notes, body_blocks) = split_slide_parts(attrs, children, refs);
+    let (raw_title, subtitle, notes, body_blocks) = parts;
     let content_w = bounds.x1 - bounds.x0;
     let title_sz = if matches!(
         template,
@@ -326,43 +321,6 @@ fn layout_single_slide(
         notes,
         word_count,
     }
-}
-
-fn split_slide_parts<'a>(
-    attrs: &std::collections::BTreeMap<String, AttrValue>,
-    children: &'a [Block],
-    refs: &RefLabels,
-) -> (String, Option<String>, String, Vec<&'a Block>) {
-    let mut title = match attrs.get("title") {
-        Some(AttrValue::Str(s)) => typeset_prose(s),
-        _ => String::new(),
-    };
-    let subtitle = match attrs.get("subtitle") {
-        Some(AttrValue::Str(s)) => Some(typeset_prose(s)),
-        _ => None,
-    };
-    let mut notes_parts = Vec::new();
-    let mut body = Vec::new();
-    for b in children {
-        match &b.kind {
-            BlockKind::Heading { inlines, .. } if title.is_empty() => {
-                title = flatten_runs(&inlines_to_runs(inlines, refs));
-            }
-            BlockKind::Container {
-                kind: ContainerKind::Notes,
-                children: nkids,
-                ..
-            } => {
-                for nk in nkids {
-                    if let BlockKind::Paragraph { inlines } = &nk.kind {
-                        notes_parts.push(flatten_runs(&inlines_to_runs(inlines, refs)));
-                    }
-                }
-            }
-            _ => body.push(b),
-        }
-    }
-    (title, subtitle, notes_parts.join("\n\n"), body)
 }
 
 fn verify_slide_disjoint(

@@ -135,7 +135,6 @@ fn block_label(block: &PlacedBlock) -> String {
         }
         PlacedKind::Paragraph { .. } => "paragraph".to_owned(),
         PlacedKind::Code { .. } => "code".to_owned(),
-        PlacedKind::Math { .. } => "math".to_owned(),
         PlacedKind::Callout { role, .. } => format!("callout({role})"),
         PlacedKind::Table { rows, .. } => format!("table({} rows)", rows.len()),
         PlacedKind::Figure { src, .. } => format!("figure({src})"),
@@ -164,7 +163,6 @@ fn block_fingerprint(block: &PlacedBlock) -> String {
             format!("P:{joined}")
         }
         PlacedKind::Code { lang, lines } => format!("C:{lang:?}|{}", lines.join("\n")),
-        PlacedKind::Math { body, number, .. } => format!("M:{number:?}|{body}"),
         PlacedKind::Callout {
             role,
             title,

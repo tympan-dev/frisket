@@ -14,7 +14,9 @@ use crate::attrs::{
 use crate::blocks::{
     is_pipe_table_start, parse_directive, parse_list, parse_paragraph, parse_pipe_table,
 };
+use crate::frontmatter::parse_frontmatter;
 use crate::inline::parse_inlines;
+use crate::schema::is_id;
 
 /// Maximum admitted source size (4 MiB).
 pub const MAX_SOURCE_BYTES: usize = 4 * 1024 * 1024;
@@ -24,7 +26,7 @@ pub const MAX_SOURCE_BYTES: usize = 4 * 1024 * 1024;
 #[tauten::persisted]
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
-struct RawFrontmatter {
+pub(crate) struct RawFrontmatter {
     title: Option<String>,
     subtitle: Option<String>,
     kit: Option<String>,
@@ -38,6 +40,24 @@ struct RawFrontmatter {
     cite: BTreeMap<String, String>,
     #[serde(default)]
     meta: BTreeMap<String, String>,
+}
+
+impl RawFrontmatter {
+    pub(crate) fn into_frontmatter(self) -> Frontmatter {
+        Frontmatter {
+            title: self.title,
+            subtitle: self.subtitle,
+            kit: self.kit.unwrap_or_else(|| "frisket".to_owned()),
+            page: self.page.unwrap_or_default(),
+            kind: self.kind,
+            theme: self.theme,
+            slide_size: self.slide_size,
+            columns: self.columns,
+            numbering: self.numbering,
+            cite: self.cite,
+            meta: self.meta,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -107,99 +127,6 @@ fn check_raw_tabs(src: &str, diags: &mut Vec<Diagnostic>) {
             ));
         }
     }
-}
-
-fn parse_frontmatter(
-    src: &str,
-    lines: &[LineRec<'_>],
-    pos: &mut usize,
-    diags: &mut Vec<Diagnostic>,
-) -> Option<Frontmatter> {
-    let default_fm = Frontmatter {
-        kit: "frisket".to_owned(),
-        ..Frontmatter::default()
-    };
-    if *pos >= lines.len() || lines[*pos].text != "+++" {
-        return Some(default_fm);
-    }
-    let start_line = *pos;
-    *pos += 1;
-    let body_start = lines.get(*pos).map_or(src.len(), |l| l.start);
-    let closed = (*pos..lines.len()).find(|&idx| lines[idx].text == "+++");
-    let Some(end_line) = closed else {
-        diags.push(err(
-            "S003",
-            "unclosed TOML frontmatter (`+++`)",
-            Some(line_span(lines[start_line])),
-            Vec::new(),
-        ));
-        return None;
-    };
-    let toml_text = &src[body_start..lines[end_line].start];
-    *pos = end_line + 1;
-    match toml::from_str::<RawFrontmatter>(toml_text) {
-        Ok(raw) => Some(Frontmatter {
-            title: raw.title,
-            subtitle: raw.subtitle,
-            kit: raw.kit.unwrap_or_else(|| "frisket".to_owned()),
-            page: raw.page.unwrap_or_default(),
-            kind: raw.kind,
-            theme: raw.theme,
-            slide_size: raw.slide_size,
-            columns: raw.columns,
-            numbering: raw.numbering,
-            cite: raw.cite,
-            meta: raw.meta,
-        }),
-        Err(e) => {
-            if let Some(diag) = diagnose_frontmatter_typo(&lines[start_line + 1..end_line]) {
-                diags.push(diag);
-            } else {
-                diags.push(err(
-                    "S005",
-                    &format!("invalid TOML frontmatter: {e}"),
-                    Some(span_from(lines[start_line].start, lines[end_line].end)),
-                    Vec::new(),
-                ));
-            }
-            Some(default_fm)
-        }
-    }
-}
-
-fn diagnose_frontmatter_typo(fm_lines: &[LineRec<'_>]) -> Option<Diagnostic> {
-    const TYPOS: &[(&str, &str)] = &[
-        ("slide_aspect", "slide_size"),
-        ("aspect", "slide_size"),
-        ("page_size", "page"),
-        ("paper", "page"),
-        ("cols", "columns"),
-    ];
-    for line in fm_lines {
-        let trimmed = line.text.trim_start();
-        let indent = line.text.len() - trimmed.len();
-        let Some((lhs, _)) = trimmed.split_once('=') else {
-            continue;
-        };
-        let key = lhs.trim();
-        for &(bad, good) in TYPOS {
-            if key == bad {
-                let lo = line.start + indent;
-                let span = span_from(lo, lo + bad.len());
-                return Some(err(
-                    "S005",
-                    &format!("unknown frontmatter key `{bad}`; did you mean `{good}`?"),
-                    Some(span),
-                    vec![Fix {
-                        description: format!("rename `{bad}` to `{good}`"),
-                        span,
-                        replacement: good.to_owned(),
-                    }],
-                ));
-            }
-        }
-    }
-    None
 }
 
 fn split_lines(src: &str) -> Vec<LineRec<'_>> {
@@ -315,6 +242,7 @@ fn parse_heading(line: LineRec<'_>, pos: &mut usize, diags: &mut Vec<Diagnostic>
         return None;
     }
     let (title_part, id) = split_trailing_id(&line.text[hashes + 1..]);
+    check_heading_tail(line, title_part, id.as_deref(), diags);
     let inlines = parse_inlines(title_part, line.start + hashes + 1, diags);
     Some(Block {
         span: line_span(line),
@@ -326,10 +254,32 @@ fn parse_heading(line: LineRec<'_>, pos: &mut usize, diags: &mut Vec<Diagnostic>
     })
 }
 
+/// A heading takes `{#id}` and nothing else; anything else would be printed as words.
+fn check_heading_tail(
+    line: LineRec<'_>,
+    title: &str,
+    id: Option<&str>,
+    diags: &mut Vec<Diagnostic>,
+) {
+    let attrs = title.ends_with('}')
+        && title
+            .rfind('{')
+            .is_some_and(|at| title[at..].contains('=') && !title[..at].ends_with(']'));
+    let bad_id = id.is_some_and(|id| !is_id(id));
+    if attrs || bad_id {
+        diags.push(err(
+            "S015",
+            "a heading takes `{#id}` and no attributes",
+            Some(line_span(line)),
+            Vec::new(),
+        ));
+    }
+}
+
 fn parse_code_fence(lines: &[LineRec<'_>], pos: &mut usize, diags: &mut Vec<Diagnostic>) -> Block {
     let line = lines[*pos];
     let after = line.text.strip_prefix("```").unwrap_or("");
-    let (lang, attrs) = parse_fence_header(after.trim(), line.start + 3, diags);
+    let (lang, attrs) = parse_fence_header(after, line.start + 3, diags);
     *pos += 1;
     let (code_lines, end_byte, closed) = collect_fenced(lines, pos, "```", line.end);
     if !closed {
@@ -353,7 +303,15 @@ fn parse_code_fence(lines: &[LineRec<'_>], pos: &mut usize, diags: &mut Vec<Diag
 fn parse_math_block(lines: &[LineRec<'_>], pos: &mut usize, diags: &mut Vec<Diagnostic>) -> Block {
     let line = lines[*pos];
     let after = line.text.strip_prefix("$$").unwrap_or("");
-    let (_, raw_id) = split_trailing_id(after.trim());
+    let (rest, raw_id) = split_trailing_id(after.trim());
+    if !rest.is_empty() || raw_id.as_deref().is_some_and(|i| !is_id(i)) {
+        diags.push(err(
+            "S007",
+            "`$$` opens a formula on a line of its own, with `{#id}` at most; write the formula on the lines below",
+            Some(line_span(line)),
+            Vec::new(),
+        ));
+    }
     let id = raw_id.map(|s| s.strip_prefix("eq:").unwrap_or(&s).to_owned());
     *pos += 1;
     let (math_lines, end_byte, closed) = collect_fenced(lines, pos, "$$", line.end);

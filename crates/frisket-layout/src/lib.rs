@@ -8,10 +8,13 @@ pub mod balanced;
 mod blocks;
 pub mod deck;
 mod deck_cards;
+mod deck_parts;
 mod deck_slots;
+mod expand;
 mod flow;
 pub mod knuth_plass;
 mod list;
+mod math;
 pub mod measure;
 pub mod microtype;
 mod refs;
@@ -25,12 +28,14 @@ use frisket_model::layout::{AssetMap, KitSpec, PlacedBlock, PlacedDoc, PlacedKin
 use frisket_model::span::BoxRect;
 
 pub use deck::layout_deck;
+pub use math::{FORMULA_SCALE, FormulaRequest, formula_requests};
 
 use crate::blocks::{Counters, measure_block};
+use crate::expand::expand;
 use crate::flow::Flow;
 use crate::measure::{FontBundle, Measurer};
 use crate::microtype::typeset_prose;
-use crate::refs::RefLabels;
+use crate::refs::{RefLabels, sections_numbered};
 
 /// Lay out a parsed document with OpenType glyph shaping, Knuth-Plass line breaking,
 /// deterministic table column solving, penalty pagination, asset framing, and kernel checks.
@@ -70,16 +75,16 @@ pub fn layout_document(
         flow.place_banner(banner, next_y);
     }
 
-    let numbered = doc
-        .frontmatter
-        .numbering
-        .unwrap_or_else(|| doc.frontmatter.kind.as_deref() == Some("paper"));
+    let numbered = sections_numbered(doc);
     let mut counters = Counters {
         numbered,
         ..Counters::default()
     };
-    for (idx, block) in doc.blocks.iter().enumerate() {
-        let measured = measure_block(
+    let laid = expand(doc);
+    for (idx, item) in laid.iter().enumerate() {
+        let block = &item.block;
+        counters.numbered = numbered && !item.unnumbered;
+        let mut measured = measure_block(
             block,
             flow.column(),
             kit,
@@ -89,13 +94,8 @@ pub fn layout_document(
             assets,
             &mut diags,
         );
-        flow.place(
-            measured,
-            block.span,
-            idx + 1 < doc.blocks.len(),
-            kit,
-            &mut diags,
-        );
+        measured.keep_with_next |= item.keep_with_next;
+        flow.place(measured, block.span, idx + 1 < laid.len(), kit, &mut diags);
     }
     let (placed, page) = flow.finish();
 
@@ -247,7 +247,8 @@ fn summarize_kind(kind: &PlacedKind) -> Option<String> {
         } => {
             let w_pt = (img_rect.x1 - img_rect.x0) / SUB_PER_PT;
             let h_pt = (img_rect.y1 - img_rect.y0) / SUB_PER_PT;
-            Some(format!("{number} ({w_pt}×{h_pt}pt)"))
+            let what = if number.is_empty() { "Formula" } else { number };
+            Some(format!("{what} ({w_pt}×{h_pt}pt)"))
         }
         PlacedKind::FigureGrid { number, items, .. } => {
             Some(format!("{number} ({}-up grid)", items.len()))

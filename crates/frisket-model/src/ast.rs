@@ -73,7 +73,6 @@ pub enum LeafKind {
     Figure,
     Asset,
     Divider,
-    Table,
 }
 
 /// Typed attribute value in `{ key = value }`.
@@ -136,6 +135,10 @@ pub enum BlockKind {
         body: Option<String>,
     },
     PipeTable {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        caption: Option<String>,
         headers: Vec<Vec<Inline>>,
         aligns: Vec<TableAlign>,
         rows: Vec<Vec<Vec<Inline>>>,
@@ -189,10 +192,6 @@ pub enum Inline {
     },
     CrossRef {
         ns: RefNamespace,
-        id: String,
-        span: Span,
-    },
-    FootnoteRef {
         id: String,
         span: Span,
     },

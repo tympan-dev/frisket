@@ -190,7 +190,13 @@ fn write_font(
     );
     for (code, (_, text, _)) in font.glyphs.iter().enumerate() {
         let code = u8::try_from(code).unwrap_or(u8::MAX);
-        cmap.pair_with_multiple(code, text.chars());
+        // A glyph that stands for no character of its own, such as a later part of a formula, is
+        // said to be a zero-width space, or a reader makes characters up from its code.
+        if text.is_empty() {
+            cmap.pair(code, '\u{200B}');
+        } else {
+            cmap.pair_with_multiple(code, text.chars());
+        }
     }
     pdf.cmap(cmap_id, &cmap.finish());
 

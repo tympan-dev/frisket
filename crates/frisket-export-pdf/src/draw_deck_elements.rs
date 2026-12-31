@@ -174,6 +174,9 @@ fn draw_hero_element(
             &enc.encode(PdfFontSlot::HeadingBold, &k.to_uppercase()),
         );
         y -= kick_sz * 2.1;
+    } else {
+        // The title's capitals stay clear of the bar.
+        y -= title_sz * 0.3;
     }
     for line in title_lines {
         draw_text(
