@@ -4,6 +4,11 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+### Changed
+
+- **Tympan `v0.12.2` and Tauten `v2.10.0`:** The library and the checks run on them. Nothing in the
+  output changes. Crates for randomness or a network are refused anywhere in the tree.
+
 ## [1.2.1]
 
 ### Changed

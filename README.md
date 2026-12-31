@@ -63,7 +63,7 @@ frisket (CLI) ─▶ frisket-engine ─▶ frisket-source ───────�
 
 All 13 library crates are pure (`effects = []` in `tauten.v2.toml`), offline (`deny.toml`),
 panic-free (`deny_panics = true`, zero ratchet debt), and never depend on sibling stage crates
-(`scripts/check_star.py`). `frisket-kernel` is `no_std`, integer-only, and dependency-free Rust
+(`allowed_deps`). `frisket-kernel` is `no_std`, integer-only, and dependency-free Rust
 translated to Lean 4 via Charon + Aeneas (`38/38` claims proved, `3` Alloy + `3` TLA+ bounded
 models calibrated).
 
@@ -79,7 +79,7 @@ statement of record.
 Static Linux x86_64 musl binary (SHA-256 verified, zero runtime dependencies):
 
 ```console
-$ curl -fsSL https://tympan-dev.github.io/install-frisket.sh | sh
+$ curl -fsSL https://tympan.dev/install-frisket.sh | sh
 $ frisket guide                                       # Strict Semantic Markdown manual (docs)
 $ frisket guide slides                                # 16:9 slide deck manual
 $ frisket render doc.md -o out.pdf                    # or .docx, .pptx, .html, .typ, .gdoc.json

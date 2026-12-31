@@ -10,7 +10,7 @@ step "dependency policy (offline)"; cargo deny --offline check
 step "fmt";                         cargo fmt --all -- --check
 step "clippy";                      cargo clippy --workspace --all-targets --locked -- -D warnings
 step "tests";                       cargo test --workspace --locked
-step "tauten 2.8 check, structure, effects lock, and unsafe audit"
+step "tauten 2.10 check, structure, effects lock, and unsafe audit"
 scripts/tauten-check check
 scripts/tauten-check effects --lock
 scripts/tauten-check audit
@@ -18,7 +18,6 @@ step "proof record (fresh and proved)"; scripts/proofs check
 step "bounded specs (Alloy 6 + TLA+ fresh and calibrated)"
 scripts/bounded check --self-test
 scripts/bounded check
-step "stage crates stay independent"; python3 scripts/check_star.py
 step "process files"
 python3 scripts/rfc_frontmatter.py --self-test
 python3 scripts/rfc_frontmatter.py

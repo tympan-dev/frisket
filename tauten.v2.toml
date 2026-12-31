@@ -1,4 +1,4 @@
-# tauten 2.8.0 configuration for the Frisket workspace.
+# tauten 2.10.0 configuration for the Frisket workspace.
 #
 # All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
 # locked to `effects = []`. Stage crates are forbidden from depending on one
@@ -116,6 +116,23 @@ allowed_deps = [
   "frisket_engine",
   "frisket_model",
   "frisket_kernel",
+]
+
+# Nowhere in the tree, however deep: the output is the same bytes for the same input, and nothing
+# opens a connection.
+[dependencies_policy]
+deny = [
+  "getrandom",
+  "rand",
+  "fastrand",
+  "openssl",
+  "openssl-sys",
+  "native-tls",
+  "reqwest",
+  "ureq",
+  "curl",
+  "curl-sys",
+  "hyper",
 ]
 
 [protocol]
