@@ -15,6 +15,11 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
   text in a table cell could run into the next column or lose the space between words, because spaces
   and cell text were measured in other faces than they were drawn in. Table columns are now sized from
   the same measure, so they may differ a little.
+- **A paragraph at a page's end is split (`#48`):** A paragraph that does not fit now leaves at least two
+  lines on the page and carries at least two over, where it moved to the next page whole. A paragraph
+  longer than a page runs over pages where it was an error. HTML, DOCX and Docs output keep it as one
+  paragraph.
+
 
 ## [1.2.1]
 

@@ -239,6 +239,9 @@ pub struct PlacedBlock {
     pub page: u32,
     pub rect: BoxRect,
     pub keep_with_next: bool,
+    /// Whether this block is the rest of the paragraph that the block before it began.
+    #[serde(default)]
+    pub continues: bool,
     pub kind: PlacedKind,
 }
 
@@ -250,6 +253,32 @@ pub struct PlacedDoc {
     pub kit: KitSpec,
     pub page_count: u32,
     pub blocks: Vec<PlacedBlock>,
+}
+
+impl PlacedDoc {
+    /// The document with every paragraph that was split across pages or columns made whole again,
+    /// for outputs that reflow and have no pages of their own to keep.
+    #[must_use]
+    pub fn unpaginated(&self) -> Self {
+        let mut blocks: Vec<PlacedBlock> = Vec::with_capacity(self.blocks.len());
+        for block in &self.blocks {
+            if block.continues
+                && let PlacedKind::Paragraph { lines: rest } = &block.kind
+                && let Some(PlacedBlock {
+                    kind: PlacedKind::Paragraph { lines },
+                    ..
+                }) = blocks.last_mut()
+            {
+                lines.extend(rest.iter().cloned());
+            } else {
+                blocks.push(block.clone());
+            }
+        }
+        Self {
+            blocks,
+            ..self.clone()
+        }
+    }
 }
 
 /// Format a heading's display text without leading spaces when `number` is empty and with

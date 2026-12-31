@@ -1,15 +1,16 @@
 //! The width a line is measured at is the width that is drawn (`#62`): the glyph advances in the PDF
 //! add up to every run's measured width, for every inline kind and every place prose is set.
 
-mod common;
+#[path = "common/pdf.rs"]
+mod pdf;
 
-use common::{Draw, draws};
 use frisket_engine::{
     check_deck_with_assets, check_source_with_assets, render_deck_pdf_with_assets,
     render_source_pdf_with_assets,
 };
 use frisket_model::deck::SlideElementKind;
 use frisket_model::layout::{AssetMap, PlacedKind, PlacedLine, PlacedRow, RunStyle};
+use pdf::{Draw, draws};
 
 const KINDS: &str = "Plain words of text, **strong words of text**, *stressed words of text*, \
 `code words of text`, $E = m c^2 + \\frac{a}{b}$, a [linked run of words](https://example.invalid), \

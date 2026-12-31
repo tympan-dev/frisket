@@ -56,7 +56,7 @@ pub fn reconcile_doc_snapshot_for_tab(
 ) -> (Option<PatchBundle>, Option<String>, Report) {
     let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
     let (placed, mut report) = check_source_with_assets(src, &compiled.assets);
-    let Some(doc) = placed else {
+    let Some(doc) = placed.map(|d| d.unpaginated()) else {
         return (None, None, report);
     };
     let use_v2 = live.schema == SNAPSHOT_SCHEMA_V2
@@ -91,7 +91,7 @@ pub fn reconcile_doc_empty(
 ) -> (Option<PatchBundle>, Option<String>, Report) {
     let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
     let (placed, mut report) = check_source_with_assets(src, &compiled.assets);
-    let Some(doc) = placed else {
+    let Some(doc) = placed.map(|d| d.unpaginated()) else {
         return (None, None, report);
     };
     let (bundle, diff_diags) = build_empty_doc_bundle(&doc, &compiled.assets, "", "", tab_id, true);

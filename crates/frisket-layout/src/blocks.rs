@@ -35,7 +35,6 @@ pub(crate) struct MeasuredBlock {
     pub(crate) keep_with_next: bool,
     pub(crate) height: i32,
     pub(crate) kind: PlacedKind,
-    pub(crate) para_lines: u32,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -84,7 +83,6 @@ pub(crate) fn measure_block(
                     text: wrapped.join("\n"),
                     id: id.clone(),
                 },
-                para_lines: 0,
             }
         }
         BlockKind::Paragraph { inlines } => {
@@ -114,7 +112,6 @@ pub(crate) fn measure_block(
                     number,
                     body: body.clone(),
                 },
-                para_lines: 0,
             }
         }
         BlockKind::Container {
@@ -140,7 +137,6 @@ pub(crate) fn measure_block(
                 keep_with_next: false,
                 height,
                 kind,
-                para_lines: 0,
             }
         }
         BlockKind::Container {
@@ -158,7 +154,6 @@ pub(crate) fn measure_block(
             keep_with_next: false,
             height: pt_to_sub(4),
             kind: PlacedKind::Divider,
-            para_lines: 0,
         },
         BlockKind::Leaf { id, attrs, .. } => {
             counters.fig += 1;
@@ -177,7 +172,6 @@ pub(crate) fn measure_block(
                 keep_with_next: false,
                 height,
                 kind,
-                para_lines: 0,
             }
         }
         BlockKind::PipeTable {
@@ -199,7 +193,6 @@ pub(crate) fn measure_block(
                     pad_y_sub: pt_to_sub(5),
                     rows: placed_rows,
                 },
-                para_lines: 0,
             }
         }
         BlockKind::List { ordered, items } => {
@@ -256,7 +249,6 @@ fn measure_paragraph(
         keep_with_next: false,
         height,
         kind: PlacedKind::Paragraph { lines },
-        para_lines: total_lines,
     }
 }
 
@@ -304,7 +296,6 @@ fn measure_code(
             lang: lang.map(ToOwned::to_owned),
             lines: code_lines,
         },
-        para_lines: 0,
     }
 }
 
@@ -357,7 +348,6 @@ fn measure_callout(
             title,
             paragraphs,
         },
-        para_lines: 0,
     }
 }
 
@@ -390,6 +380,5 @@ fn measure_list(
             ordered,
             items: placed_items,
         },
-        para_lines: 0,
     }
 }

@@ -297,7 +297,7 @@ pub fn render_source_html_with_assets(src: &str, assets: &AssetMap) -> (Option<S
     let (placed, report, compiled) = evaluate_with_tympan(src, assets);
     let html = placed
         .as_ref()
-        .map(|doc| render_html_with_assets(doc, &compiled.assets));
+        .map(|doc| render_html_with_assets(&doc.unpaginated(), &compiled.assets));
     (html, report)
 }
 
@@ -313,12 +313,13 @@ pub fn render_source_html_workbench(
     let (before_placed, _) = check_source_with_assets(before_src, assets);
     let (after_placed, report) = check_against_before(before_name, before_src, after_src, assets);
     let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
-    let html = after_placed.as_ref().map(|after| {
+    let before_placed = before_placed.map(|doc| doc.unpaginated());
+    let html = after_placed.map(|doc| doc.unpaginated()).map(|after| {
         let changed = before_placed
             .as_ref()
-            .map(|before| changed_block_indices(before, after))
+            .map(|before| changed_block_indices(before, &after))
             .unwrap_or_default();
-        render_html_workbench_with_assets(after, &compiled.assets, &changed, Some(before_name))
+        render_html_workbench_with_assets(&after, &compiled.assets, &changed, Some(before_name))
     });
     (html, report)
 }
@@ -347,7 +348,7 @@ pub fn render_source_docx_with_assets(src: &str, assets: &AssetMap) -> (Option<V
     let (placed, report, compiled) = evaluate_with_tympan(src, assets);
     let docx = placed
         .as_ref()
-        .map(|doc| render_docx(doc, &compiled.assets));
+        .map(|doc| render_docx(&doc.unpaginated(), &compiled.assets));
     (docx, report)
 }
 
