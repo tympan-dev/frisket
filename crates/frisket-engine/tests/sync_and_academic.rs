@@ -3,7 +3,7 @@
 use frisket_engine::{
     reconcile_doc_empty, reconcile_doc_snapshot, reconcile_doc_snapshot_for_tab,
     reconcile_slide_snapshot, render_source_html_with_assets, render_source_pdf_with_assets,
-    render_source_typst,
+    render_source_typst_with_assets,
 };
 use frisket_model::layout::{
     AssetMap, format_figure_caption, format_heading_plain, format_subfigure_caption,
@@ -186,7 +186,7 @@ Two-column PDF linearizes cleanly to single-column Google Docs HTML.
     assert!(html_rep.ok);
     assert!(html.expect("HTML").contains("[1]"));
 
-    let (typ, typ_rep) = render_source_typst(paper);
+    let (typ, typ_rep) = render_source_typst_with_assets(paper, &AssetMap::default());
     assert!(typ_rep.ok);
     let typ = typ.expect("Typst source");
     assert!(typ.contains("columns: 2"));

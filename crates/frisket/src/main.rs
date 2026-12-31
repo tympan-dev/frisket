@@ -16,7 +16,7 @@ use frisket_engine::{
     missing_figure_data, reconcile_doc_empty, reconcile_snapshot_json_for_tab,
     render_deck_html_with_assets, render_deck_pdf_with_assets, render_deck_pptx_with_assets,
     render_source_docx_with_assets, render_source_html_with_assets, render_source_html_workbench,
-    render_source_pdf_with_assets, render_source_typst,
+    render_source_pdf_with_assets, render_source_typst_with_assets,
 };
 use frisket_model::diag::Report;
 use frisket_model::layout::AssetMap;
@@ -256,7 +256,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
     } else if ext == "docx" {
         render_source_docx_with_assets(&src, &assets)
     } else if ext == "typ" {
-        let (t, r) = render_source_typst(&src);
+        let (t, r) = render_source_typst_with_assets(&src, &assets);
         (t.map(String::into_bytes), r)
     } else if ext == "pdf" {
         if deck_mode {

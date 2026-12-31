@@ -37,6 +37,30 @@ fn the_command_line_reads_the_data_beside_the_figure() {
 }
 
 #[test]
+fn no_format_is_written_for_a_refused_figure() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("refused-figure");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("figures")).expect("mkdir");
+    fs::write(dir.join("doc.md"), DOC).expect("the document");
+    fs::write(dir.join("figures/well.toml"), CHART).expect("the figure");
+    for ext in ["typ", "pdf", "html", "docx", "gdoc.json"] {
+        let out = dir.join(format!("doc.{ext}"));
+        let run = Command::new(env!("CARGO_BIN_EXE_frisket"))
+            .arg("render")
+            .arg(dir.join("doc.md"))
+            .arg("-o")
+            .arg(&out)
+            .output()
+            .expect("run render");
+        assert_eq!(run.status.code(), Some(1), "{ext}: {run:?}");
+        assert!(!out.exists(), "{ext} was written");
+    }
+    let answer = rendered_as("typ", &json!({ "figures/well.toml": CHART }));
+    assert_eq!(answer["ok"], false);
+    assert_eq!(answer["data"], Value::Null);
+}
+
+#[test]
 fn mcp_takes_the_data_in_files() {
     let with = json!({ "figures/well.toml": CHART, "figures/well.csv": DATA });
     let without = json!({ "figures/well.toml": CHART });
@@ -45,9 +69,13 @@ fn mcp_takes_the_data_in_files() {
 }
 
 fn rendered(files: &Value) -> Value {
+    rendered_as("html", files)
+}
+
+fn rendered_as(format: &str, files: &Value) -> Value {
     let request = json!({
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-        "params": { "name": "render", "arguments": { "source": DOC, "files": files } }
+        "params": { "name": "render", "arguments": { "source": DOC, "files": files, "format": format } }
     });
     let mut server = Command::new(env!("CARGO_BIN_EXE_frisket"))
         .arg("mcp")
