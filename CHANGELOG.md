@@ -4,48 +4,6 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
-### Added
-
-- **A guide that covers the language (`#55`):** `frisket guide blocks` lists every kind of block and
-  attribute, and every example of the three guides is checked and rendered by a test. A checklist, a
-  definition list or an unknown guide topic is answered with what to write instead. `~` in a title,
-  caption or metric is a space, no longer printed, and a title slide's accent bar no longer crosses
-  its title in PDF.
-- **Displayed formulas are typeset (`#50`):** A `$$` block was printed as typewriter source. It is set
-  as mathematics (the LaTeX subset of `tympan guide math`) in every output, with its number beside
-  it; a formula that cannot be set is refused (`F004`), as is one wider than the column (`L014`).
-- **Named tables (`#50`):** `::: table id { caption = "..." }` around a pipe table prints "Table n"
-  above it and `@tbl:id` refers to it. It drew an empty box and dropped the table.
-- **A list of references (`#50`):** The sources of `[cite]` are listed at the end of a document; the
-  numbers `@cite:key` printed led nowhere.
-
-### Fixed
-
-- **A placed figure is judged at its placed size (`#52`):** Figures side by side could be set with 3 pt
-  type and pass. The width a Tympan figure is placed at now goes to Tympan's check with the least type
-  size of the medium, 6 pt in a document and 10.5 pt on a slide, and a figure under it is an error
-  (`F006`) that names the width it needs. On a slide a figure may now grow to half as large again as
-  it was drawn. Documents that passed may now fail.
-- **HTML carries its fonts (`#65`):** A page without Inter on the reader's machine fell back to another
-  face, and lines broke where nobody had checked. Each page and deck now holds subsets of the faces it
-  was measured in, with their licences, and sets them without kerning or ligatures, as measured. A page
-  is some 350 to 550 KB larger.
-- **A missing figure is an error (`#73`):** A `src` that was not there, no `src` at all, or a PNG that
-  cannot be read drew an empty box and the run was `ok`. Each is refused (`F005`) at its place.
-  `scene_width` and `scene_height`, which only sized such a box, are gone.
-- **A heading goes over the page with its block:** A heading before a table or figure that did not fit
-  stayed at the page's end and the run failed (`L004`). It now moves to the next page with the block.
-- **No table edit is lost in a Docs patch (`#72`):** Where a live cell holds several paragraphs, an
-  edit across their ends was left out of the patch and the run was `ok`. It is refused (`C003`) with
-  its row and column and what to do.
-
-### Claims
-
-- **The README and `docs/spec/kernel.md` claim what is so (`#47`):** "formally verified", "zero
-  overfull lines", `batchUpdate` replay equivalence, table column fit, byte-span partition, optical
-  hanging punctuation, ink containment and the PDF pixel audit are no longer claimed. The 38 proved
-  claims are each about one function, listed with where its answer is used.
-
 ### Breaking
 
 - **Source text is no longer printed for what is not set (`#50`):** Footnotes, a stray `{#id}` line,
@@ -53,7 +11,6 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
   slides are refused at their place (`S017`, `R005`). A `@sec:` reference to a heading without a
   number reads as the heading's title, not "Section 2", and theorems and lemmas are numbered in
   their titles.
-
 - **An attribute that would be ignored is an error (`#54`):** An unknown key, a value of the wrong
   kind, a key given twice, an id on something nothing can refer to, attributes on a code fence or a
   heading, and text after `$$` were accepted and dropped. They are refused (`S015`, `S016`, `S007`),
@@ -72,6 +29,29 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
   slide, a second figure on one side, a `card` in a document) was left out without a word; it is
   refused at its place (`R006`, `S010`). Speaker notes now keep their lists, and a card without a
   title no longer reads "Card".
+- **A placed figure is judged at its placed size (`#52`):** Figures side by side could be set with 3 pt
+  type and pass. The width a Tympan figure is placed at now goes to Tympan's check with the least type
+  size of the medium, 6 pt in a document and 10.5 pt on a slide, and a figure under it is an error
+  (`F006`) that names the width it needs. On a slide a figure may now grow to half as large again as
+  it was drawn. Documents that passed may now fail.
+- **A missing figure is an error (`#73`):** A `src` that was not there, no `src` at all, or a PNG that
+  cannot be read drew an empty box and the run was `ok`. Each is refused (`F005`) at its place.
+  `scene_width` and `scene_height`, which only sized such a box, are gone.
+
+### Added
+
+- **A guide that covers the language (`#55`):** `frisket guide blocks` lists every kind of block and
+  attribute, and every example of the three guides is checked and rendered by a test. A checklist, a
+  definition list or an unknown guide topic is answered with what to write instead. `~` in a title,
+  caption or metric is a space, no longer printed, and a title slide's accent bar no longer crosses
+  its title in PDF.
+- **Displayed formulas are typeset (`#50`):** A `$$` block was printed as typewriter source. It is set
+  as mathematics (the LaTeX subset of `tympan guide math`) in every output, with its number beside
+  it; a formula that cannot be set is refused (`F004`), as is one wider than the column (`L014`).
+- **Named tables (`#50`):** `::: table id { caption = "..." }` around a pipe table prints "Table n"
+  above it and `@tbl:id` refers to it. It drew an empty box and dropped the table.
+- **A list of references (`#50`):** The sources of `[cite]` are listed at the end of a document; the
+  numbers `@cite:key` printed led nowhere.
 
 ### Changed
 
@@ -80,6 +60,15 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ### Fixed
 
+- **HTML carries its fonts (`#65`):** A page without Inter on the reader's machine fell back to another
+  face, and lines broke where nobody had checked. Each page and deck now holds subsets of the faces it
+  was measured in, with their licences, and sets them without kerning or ligatures, as measured. A page
+  is some 350 to 550 KB larger.
+- **A heading goes over the page with its block:** A heading before a table or figure that did not fit
+  stayed at the page's end and the run failed (`L004`). It now moves to the next page with the block.
+- **No table edit is lost in a Docs patch (`#72`):** Where a live cell holds several paragraphs, an
+  edit across their ends was left out of the patch and the run was `ok`. It is refused (`C003`) with
+  its row and column and what to do.
 - **Text is as wide as it was measured (`#62`):** An inline formula was printed over the next word, and
   text in a table cell could run into the next column or lose the space between words, because spaces
   and cell text were measured in other faces than they were drawn in. Table columns are now sized from
@@ -97,6 +86,13 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
   where one edge crosses another are no longer lost: Frisket draws every mark of the SVG Tympan writes,
   where it drew the figure with code of its own. Its words stay text that can be searched and copied.
   A mark that cannot be drawn exactly is an error, `F003`.
+
+### Claims
+
+- **The README and `docs/spec/kernel.md` claim what is so (`#47`):** "formally verified", "zero
+  overfull lines", `batchUpdate` replay equivalence, table column fit, byte-span partition, optical
+  hanging punctuation, ink containment and the PDF pixel audit are no longer claimed. The 38 proved
+  claims are each about one function, listed with where its answer is used.
 
 ## [1.2.1]
 
