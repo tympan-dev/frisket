@@ -6,8 +6,8 @@
 - `cargo-deny`
 - Python `3.11+`
 - Docker images for refreshing formal records (not required for offline `scripts/gate`):
-  - `ghcr.io/tauten-dev/tauten-cli:v2.8.0`
-  - `ghcr.io/tauten-dev/tauten-lean:v2.8.0`
+  - `ghcr.io/tauten-dev/tauten-cli:v2.10.0`
+  - `ghcr.io/tauten-dev/tauten-lean:v2.10.0`
   - `tympan-bounded:v1`
 
 ## Local gate
@@ -17,5 +17,4 @@ $ scripts/gate
 ```
 
 `scripts/gate` runs offline: `cargo deny`, `cargo fmt`, `cargo clippy -D warnings`, workspace
-tests, `scripts/tauten-check`, `scripts/proofs check`, `scripts/bounded check`,
-`scripts/check_star.py`, and `scripts/rfc_frontmatter.py`.
+tests, `scripts/tauten-check`, `scripts/proofs check`, `scripts/bounded check`, and `scripts/rfc_frontmatter.py`.

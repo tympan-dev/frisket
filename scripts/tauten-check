@@ -14,7 +14,7 @@ if command -v "$tauten" >/dev/null 2>&1 && "$tauten" --help 2>&1 | grep -q "taut
         "$tauten" "$subcmd" --manifest-path "$root/Cargo.toml" "$@"
 fi
 
-image=${FRISKET_TAUTEN_CLI_IMAGE:-ghcr.io/tauten-dev/tauten-cli:v2.8.0}
+image=${FRISKET_TAUTEN_CLI_IMAGE:-ghcr.io/tauten-dev/tauten-cli:v2.10.0}
 mount_mode="ro"
 for arg in "$@"; do
     case "$arg" in

@@ -12,7 +12,7 @@ This repository is `tympan-dev/frisket`, companion document typesetter to `tympa
    Every kernel predicate owes Lean 4 theorems (`Audit.lean` + `Calibrate.lean`).
 3. **Star topology.** Stage crates (`frisket-source`, `frisket-kit`, `frisket-layout`,
    `frisket-diff`, `frisket-export-*`) depend on `frisket-model` (and optionally `frisket-kernel`),
-   never on each other. Enforced by `tauten.v2.toml` and `scripts/check_star.py`.
+   never on each other. Enforced by `tauten.v2.toml` (`allowed_deps`, `external_deps`).
 4. **Deterministic output.** Same inputs produce identical bytes across Linux glibc and musl builds.
    Transcendentals go through `libm` (`clippy.toml`).
 5. **Grammar honesty.** The source language is strictly the LL(2) grammar in
@@ -25,7 +25,7 @@ This repository is `tympan-dev/frisket`, companion document typesetter to `tympa
 
 ## Tauten: what to reach for
 
-`scripts/tauten-check check` enforces these (tauten 2.8). When you write or change Rust here:
+`scripts/tauten-check check` enforces these (tauten 2.10). When you write or change Rust here:
 
 | When you are writing | Reach for | Enforced by |
 |---|---|---|

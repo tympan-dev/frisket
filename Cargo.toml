@@ -1,5 +1,5 @@
 # Frisket workspace. Crate map, effect budgets, and stage-crate boundaries are enforced by
-# tauten 2.0 (`tauten.v2.toml` + `scripts/tauten-check`) and `scripts/check_star.py`.
+# tauten 2.0 (`tauten.v2.toml` + `scripts/tauten-check`).
 [workspace]
 resolver = "3"
 members = [
@@ -28,14 +28,14 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
-# The library stays behind the checker (scripts/tauten-check): from 2.6 it brings in getrandom and
-# rustix, which nothing here uses (tauten-dev/tauten#265).
-tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.5.0", features = ["serde"] }
-tympan-kernel = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.1" }
-tympan-model = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.1" }
-tympan-kit = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.1" }
-tympan-text = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.1" }
-tympan-engine = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.1" }
+# Without its default features: they bring in getrandom and rustix, for randomness, process identity
+# and directory descriptors, and nothing here uses any of them. The tag is the one Tympan uses.
+tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.10.0", default-features = false, features = ["serde"] }
+tympan-kernel = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.2" }
+tympan-model = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.2" }
+tympan-kit = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.2" }
+tympan-text = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.2" }
+tympan-engine = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.2" }
 frisket-kernel = { path = "crates/frisket-kernel" }
 frisket-model = { path = "crates/frisket-model" }
 frisket-source = { path = "crates/frisket-source" }

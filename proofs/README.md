@@ -1,6 +1,6 @@
 # Frisket Lean 4 Proofs
 
-`proofs/` verifies `crates/frisket-kernel` end-to-end inside `ghcr.io/tauten-dev/tauten-lean:v2.8.0`:
+`proofs/` verifies `crates/frisket-kernel` end-to-end inside `ghcr.io/tauten-dev/tauten-lean:v2.10.0`:
 
 1. **Extraction (`proofs/extract.sh`)**: translates `crates/frisket-kernel` via Charon + Aeneas
    (`-abort-on-error`) into `proofs/Extracted/FrisketKernel.lean` with zero opaque axioms.
