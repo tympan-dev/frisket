@@ -1,5 +1,8 @@
 # Contributing to Frisket
 
+Thank you for your interest! We're not accepting pull requests for now. Bug reports and ideas are
+very welcome as issues.
+
 ## Prerequisites
 
 - Rust `1.98.0` (`rustfmt`, `clippy`)
