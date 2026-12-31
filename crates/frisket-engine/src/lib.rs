@@ -42,7 +42,7 @@ pub use guide::{GUIDE, GUIDE_BLOCKS, GUIDE_SLIDES, guide_topic};
 pub use reconcile::{
     reconcile_doc_empty, reconcile_doc_snapshot, reconcile_doc_snapshot_for_tab,
     reconcile_slide_snapshot, reconcile_snapshot_json, reconcile_snapshot_json_for_tab,
-    render_source_typst,
+    render_source_typst_with_assets,
 };
 pub use tympan_bridge::missing_figure_data;
 

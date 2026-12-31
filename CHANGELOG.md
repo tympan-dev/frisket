@@ -4,6 +4,12 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Typst output is checked like the others (`#86`):** `render -o doc.typ` wrote the file for a document
+  whose layout or figure was refused, and exited 0. It now runs the same check as PDF, HTML and DOCX, in
+  the command line and over MCP, and writes nothing on an error.
+
 ## [1.3.0]
 
 What Frisket cannot set, it now refuses with a place and a way out, and what it measures is what it

@@ -9,28 +9,27 @@ use frisket_model::patch::{
     LiveSlideSnapshot, LiveSnapshot, PatchBundle, SLIDE_SNAPSHOT_SCHEMA, SLIDE_SNAPSHOT_SCHEMA_V2,
     SNAPSHOT_SCHEMA_V2, SlidePatchBundle,
 };
-use frisket_source::{check_semantics, emit_typst, parse_document};
+use frisket_source::{emit_typst, parse_document};
 
-use crate::{check_deck_with_assets, evaluate_with_tympan, tympan_bridge};
+use crate::{
+    check_deck_with_assets, check_source_with_assets, evaluate_with_tympan, is_deck_source,
+    tympan_bridge,
+};
 
-/// Emit a deterministic `.typ` Typst source file from a verified Frisket Mark document (`#19`).
+/// Emit a deterministic `.typ` Typst source file from a document or deck that passes the check every
+/// other output passes, its layout and its figures included (`#19`, `#86`).
 #[tauten::pure]
 #[must_use]
-pub fn render_source_typst(src: &str) -> (Option<String>, Report) {
-    let (doc_opt, mut diags) = parse_document(src);
-    let Some(doc) = doc_opt else {
-        return (
-            None,
-            Report::new("frisket".to_owned(), 0, Vec::new(), diags),
-        );
-    };
-    diags.extend(check_semantics(&doc));
-    let report = Report::new(doc.frontmatter.kit.clone(), 0, Vec::new(), diags);
-    if report.ok {
-        (Some(emit_typst(&doc)), report)
+pub fn render_source_typst_with_assets(src: &str, assets: &AssetMap) -> (Option<String>, Report) {
+    let report = if is_deck_source(src) {
+        check_deck_with_assets(src, assets).1
     } else {
-        (None, report)
+        check_source_with_assets(src, assets).1
+    };
+    if !report.ok {
+        return (None, report);
     }
+    (parse_document(src).0.as_ref().map(emit_typst), report)
 }
 
 /// Reconcile a Frisket Mark document against a live Google Docs snapshot (`#18`, `#32`).

@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 use frisket_engine::{
     is_deck_source, render_deck_html_with_assets, render_deck_pdf_with_assets,
     render_deck_pptx_with_assets, render_source_docx_with_assets, render_source_html_with_assets,
-    render_source_html_workbench, render_source_pdf_with_assets, render_source_typst,
+    render_source_html_workbench, render_source_pdf_with_assets, render_source_typst_with_assets,
 };
 use frisket_model::base64::{decode_base64, encode_base64};
 use frisket_model::layout::AssetMap;
@@ -76,7 +76,7 @@ pub(crate) fn call_render(id: Value, args: Option<&Map<String, Value>>) -> Value
             (b.map(|v| encode_base64(&v)), true, "application/pdf", r)
         }
         "typ" | "typst" => {
-            let (t, r) = render_source_typst(source);
+            let (t, r) = render_source_typst_with_assets(source, &assets);
             (t, false, "text/plain", r)
         }
         "html" => {
