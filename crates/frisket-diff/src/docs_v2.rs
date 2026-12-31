@@ -72,16 +72,7 @@ pub fn diff_doc_v2(
             if hunk.end > hunk.start
                 && !protected_boundary_safe(hunk.start, hunk.end, boundary, doc_len)
             {
-                diags.push(Diagnostic {
-                    code: "C003".to_owned(),
-                    severity: Severity::Error,
-                    message: format!(
-                        "delete [{}, {}) would touch paragraph boundary {boundary}",
-                        hunk.start, hunk.end
-                    ),
-                    span: None,
-                    fixes: Vec::new(),
-                });
+                diags.push(refused_delete(&hunk, boundary, "a paragraph"));
                 continue;
             }
             check_comment_safety(live, &hunk, &tp.text, &mut diags);
@@ -109,6 +100,12 @@ pub fn diff_doc_v2(
                 if hunk.end > hunk.start
                     && !protected_boundary_safe(hunk.start, hunk.end, cell_boundary, doc_len)
                 {
+                    let place = format!(
+                        "row {}, column {} of a table",
+                        lc.row.saturating_add(1),
+                        lc.col.saturating_add(1)
+                    );
+                    diags.push(refused_delete(&hunk, cell_boundary, &place));
                     continue;
                 }
                 check_comment_safety(live, &hunk, new_txt, &mut diags);
@@ -136,6 +133,21 @@ pub fn diff_doc_v2(
         expected_body_children: u32::try_from(live.blocks.len()).ok(),
     };
     (bundle, diags)
+}
+
+/// `C003`: an edit that would delete the end of the paragraph it is in. Google Docs refuses it, and
+/// leaving it out in silence would lose it.
+fn refused_delete(hunk: &Utf16Hunk, boundary: u32, place: &str) -> Diagnostic {
+    Diagnostic {
+        code: "C003".to_owned(),
+        severity: Severity::Error,
+        message: format!(
+            "the edit in {place} would delete [{}, {}), past the end of its paragraph at {boundary}: join the paragraphs there in the live document, take a new snapshot and reconcile again",
+            hunk.start, hunk.end
+        ),
+        span: None,
+        fixes: Vec::new(),
+    }
 }
 
 fn lower_sorted_hunks(

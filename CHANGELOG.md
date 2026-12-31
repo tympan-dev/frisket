@@ -19,6 +19,12 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 - **A list of references (`#50`):** The sources of `[cite]` are listed at the end of a document; the
   numbers `@cite:key` printed led nowhere.
 
+### Fixed
+
+- **No table edit is lost in a Docs patch (`#72`):** Where a live cell holds several paragraphs, an
+  edit across their ends was left out of the patch and the run was `ok`. It is refused (`C003`) with
+  its row and column and what to do.
+
 ### Claims
 
 - **The README and `docs/spec/kernel.md` claim what is so (`#47`):** "formally verified", "zero
