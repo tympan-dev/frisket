@@ -9,6 +9,13 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 - **Tympan `v0.12.2` and Tauten `v2.10.0`:** The library and the checks run on them. Nothing in the
   output changes. Crates for randomness or a network are refused anywhere in the tree.
 
+### Fixed
+
+- **Text is as wide as it was measured (`#62`):** An inline formula was printed over the next word, and
+  text in a table cell could run into the next column or lose the space between words, because spaces
+  and cell text were measured in other faces than they were drawn in. Table columns are now sized from
+  the same measure, so they may differ a little.
+
 ## [1.2.1]
 
 ### Changed

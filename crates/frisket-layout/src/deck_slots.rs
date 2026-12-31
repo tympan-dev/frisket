@@ -10,6 +10,7 @@ use frisket_model::layout::{AssetMap, FigureFrame, KitSpec, PlacedLine};
 use frisket_model::span::{BoxRect, Span};
 
 use crate::assets::{inspect_png, place_png_in_slot};
+use crate::blocks::prose;
 use crate::knuth_plass::break_paragraph;
 use crate::measure::Measurer;
 use crate::microtype::typeset_prose;
@@ -368,7 +369,7 @@ pub(crate) fn measure_slot_text(
         match &b.kind {
             BlockKind::Paragraph { inlines } => {
                 let runs = inlines_to_runs(inlines, refs);
-                let (lines, _) = break_paragraph(&runs, measure, size_sub, kit, measurer);
+                let (lines, _) = break_paragraph(&runs, measure, prose(size_sub, kit, measurer));
                 h = h.saturating_add(
                     leading.saturating_mul(lines.len().max(1) as i32) + pt_to_sub(6),
                 );
@@ -378,7 +379,7 @@ pub(crate) fn measure_slot_text(
                 let item_w = measure.saturating_sub(pt_to_sub(14)).max(pt_to_sub(60));
                 for item in items {
                     let runs = inlines_to_runs(item, refs);
-                    let (lines, _) = break_paragraph(&runs, item_w, size_sub, kit, measurer);
+                    let (lines, _) = break_paragraph(&runs, item_w, prose(size_sub, kit, measurer));
                     h = h.saturating_add(
                         leading.saturating_mul(lines.len().max(1) as i32) + pt_to_sub(4),
                     );

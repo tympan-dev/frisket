@@ -11,7 +11,7 @@ use frisket_model::span::Span;
 
 use crate::assets::{layout_figure_block, layout_figure_grid};
 use crate::balanced::break_balanced;
-use crate::knuth_plass::break_paragraph;
+use crate::knuth_plass::{Family, Setting, break_paragraph};
 use crate::measure::{FaceKind, Measurer};
 use crate::microtype::typeset_prose;
 use crate::refs::{
@@ -208,6 +208,20 @@ pub(crate) fn measure_block(
     }
 }
 
+/// Body-family text at `size_sub`.
+pub(crate) fn prose<'a>(
+    size_sub: i32,
+    kit: &'a KitSpec,
+    measurer: &'a Measurer<'a>,
+) -> Setting<'a> {
+    Setting {
+        size_sub,
+        family: Family::Prose,
+        kit,
+        measurer,
+    }
+}
+
 fn measure_paragraph(
     inlines: &[Inline],
     measure: i32,
@@ -218,8 +232,8 @@ fn measure_paragraph(
     diags: &mut Vec<Diagnostic>,
 ) -> MeasuredBlock {
     let runs = inlines_to_runs(inlines, refs);
-    let (mut lines, all_fit) =
-        break_paragraph(&runs, measure, kit.scale.body_size_sub, kit, measurer);
+    let set = prose(kit.scale.body_size_sub, kit, measurer);
+    let (mut lines, all_fit) = break_paragraph(&runs, measure, set);
     if !all_fit {
         diags.push(Diagnostic {
             code: "L001".to_owned(),
@@ -321,13 +335,8 @@ fn measure_callout(
     for (p_idx, child) in children.iter().enumerate() {
         if let BlockKind::Paragraph { inlines } = &child.kind {
             let runs = inlines_to_runs(inlines, refs);
-            let (lines, _) = break_paragraph(
-                &runs,
-                inner_measure,
-                pt_to_sub(9) + SUB_PER_PT / 2,
-                kit,
-                measurer,
-            );
+            let set = prose(pt_to_sub(9) + SUB_PER_PT / 2, kit, measurer);
+            let (lines, _) = break_paragraph(&runs, inner_measure, set);
             if p_idx > 0 {
                 body_h = body_h.saturating_add(pt_to_sub(4));
             }
@@ -365,8 +374,8 @@ fn measure_list(
     let mut total_h = 0i32;
     for item in items {
         let runs = inlines_to_runs(item, refs);
-        let (lines, _) =
-            break_paragraph(&runs, item_measure, kit.scale.body_size_sub, kit, measurer);
+        let set = prose(kit.scale.body_size_sub, kit, measurer);
+        let (lines, _) = break_paragraph(&runs, item_measure, set);
         total_h = total_h
             .saturating_add((lines.len().max(1) as i32) * kit.scale.body_leading_sub)
             .saturating_add(pt_to_sub(3));
