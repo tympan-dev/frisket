@@ -60,6 +60,8 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ### Fixed
 
+- **A chart with a data file can be embedded (`#81`):** A figure with `data = "readings.csv"` failed in
+  every document. The file is read from beside the figure; over MCP it is passed in `files`.
 - **HTML carries its fonts (`#65`):** A page without Inter on the reader's machine fell back to another
   face, and lines broke where nobody had checked. Each page and deck now holds subsets of the faces it
   was measured in, with their licences, and sets them without kerning or ligatures, as measured. A page

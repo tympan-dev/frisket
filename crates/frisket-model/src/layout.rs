@@ -158,6 +158,8 @@ pub enum FigureFrame {
 pub struct AssetMap {
     pub pngs: BTreeMap<String, Vec<u8>>,
     pub tympan_sources: BTreeMap<String, Vec<u8>>,
+    /// The data files that charts read, by their path beside the document.
+    pub figure_data: BTreeMap<String, Vec<u8>>,
     /// How large the type of each drawn Tympan figure is, by its `src`.
     pub figure_types: BTreeMap<String, FigureType>,
 }

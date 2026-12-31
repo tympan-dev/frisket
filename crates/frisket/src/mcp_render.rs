@@ -27,6 +27,8 @@ pub(crate) fn assets_from_args(args: Option<&Map<String, Value>>) -> AssetMap {
             && let Some(bytes) = decode_base64(text)
         {
             assets.pngs.insert(norm, bytes);
+        } else if norm.ends_with(".csv") || norm.ends_with(".json") {
+            assets.figure_data.insert(norm, text.as_bytes().to_vec());
         }
     }
     assets

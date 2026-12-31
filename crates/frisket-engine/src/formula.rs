@@ -1,6 +1,8 @@
 //! Displayed formulas are set by Tympan's math typesetting, as a drawing without a frame.
 
 use frisket_layout::{FORMULA_SCALE, FormulaRequest, formula_requests};
+use std::collections::BTreeMap;
+
 use frisket_model::ast::Document;
 use frisket_model::diag::{Diagnostic, Severity};
 
@@ -27,7 +29,13 @@ pub(crate) fn compile_formulas(
             continue;
         }
         let source = figure_source(&formula);
-        if let Err(why) = compile_figure(compiled, &formula.key, source.as_bytes(), FORMULA_SCALE) {
+        if let Err(why) = compile_figure(
+            compiled,
+            &formula.key,
+            source.as_bytes(),
+            &BTreeMap::new(),
+            FORMULA_SCALE,
+        ) {
             diags.extend(why.iter().map(|w| failed(w)));
         }
     }
