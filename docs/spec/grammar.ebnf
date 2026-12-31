@@ -50,6 +50,8 @@ leaf_dir       = ":::" , SP , leaf_kind , [ SP , id ] , [ SP , attrs ] , LF
 
 leaf_kind      = "figure" | "asset" | "divider" ;
 
+(* Text (a cell, a list item, a heading, a prose line) may not begin with `:::`:     *)
+(* a directive opens only on a line of its own (`S017`).                             *)
 pipe_table     = pipe_row , pipe_align_row , { pipe_row } ;
 pipe_row       = "|" , cell_inlines , { "|" , cell_inlines } , "|" , LF ;
 pipe_align_row = "|" , align_cell , { "|" , align_cell } , "|" , LF ;

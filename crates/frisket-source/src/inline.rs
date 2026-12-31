@@ -16,6 +16,7 @@ pub(crate) fn parse_inlines(
     let bytes = text.as_bytes();
     let mut i = 0usize;
     let mut buf = String::new();
+    refuse_inner_directive(text, base_offset, diags);
 
     while i < bytes.len() {
         let b = bytes[i];
@@ -42,6 +43,22 @@ pub(crate) fn parse_inlines(
 
     flush(&mut buf, &mut out);
     out
+}
+
+/// A directive opens only at the start of a line of its own. Anywhere text is read (a table cell,
+/// a list item, a heading, an indented line) its words would be printed, so it is refused.
+pub(crate) fn refuse_inner_directive(text: &str, base_offset: usize, diags: &mut Vec<Diagnostic>) {
+    let lead = text.trim_start();
+    if !lead.starts_with(":::") {
+        return;
+    }
+    let lo = base_offset + text.len() - lead.len();
+    diags.push(err(
+        "S017",
+        "a `:::` directive cannot stand in a table cell, a list item, a heading or an indented line; put it on lines of its own, and for a figure in a table use `::: figure-grid`",
+        Some(span_from(lo, lo + 3)),
+        Vec::new(),
+    ));
 }
 
 fn flush(buf: &mut String, out: &mut Vec<Inline>) {

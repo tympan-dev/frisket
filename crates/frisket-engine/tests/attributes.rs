@@ -194,3 +194,31 @@ fn a_frontmatter_key_without_effect_is_refused() {
     let (_, light) = check_source("+++\ntheme = \"light\"\n+++\n\nText.\n");
     assert!(light.ok, "{:#?}", light.diagnostics);
 }
+
+/// `#51`: a directive where text is read is refused at its place, never printed.
+#[test]
+fn a_directive_in_text_is_refused_where_it_stands() {
+    let directive = "::: figure { src = \"a.png\" }";
+    let bodies = [
+        format!("| A | B |\n| --- | --- |\n| x | {directive} |\n"),
+        format!("| {directive} | B |\n| --- | --- |\n| x | y |\n"),
+        format!("- {directive}\n"),
+        format!("1. {directive}\n"),
+        format!("# {directive}\n"),
+        format!("  {directive}\n"),
+        format!("Some words\n  {directive}\n"),
+    ];
+    for body in bodies {
+        let src = doc(&body);
+        let at = u32::try_from(src.find(":::").expect("written")).expect("short");
+        let (_, report) = outcome(&src, &assets());
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.code == "S017" && d.span.is_some_and(|s| s.lo == at)),
+            "{body:?}: {:#?}",
+            report.diagnostics
+        );
+    }
+}

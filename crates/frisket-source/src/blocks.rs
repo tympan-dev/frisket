@@ -10,7 +10,7 @@ use frisket_model::diag::{Diagnostic, Fix};
 use crate::attrs::{
     err, ordered_prefix_len, parse_id_and_attrs, span_from, split_first_word, starts_with_raw_html,
 };
-use crate::inline::parse_inlines;
+use crate::inline::{parse_inlines, refuse_inner_directive};
 use crate::near::nearest;
 use crate::parse::{LineRec, line_span, parse_blocks};
 use crate::schema::{PLACES, check_attrs};
@@ -361,6 +361,7 @@ pub(crate) fn parse_paragraph(
             break;
         }
         if !para_text.is_empty() {
+            refuse_inner_directive(cur.text, cur.start, diags);
             para_text.push(' ');
         }
         para_text.push_str(cur.text);

@@ -15,6 +15,9 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
   out white. It is now an error that says what to write instead, as are the other frontmatter keys a
   document or a deck does not draw: `slide_size`, a `subtitle` without a `title` and `columns` above
   2 on a document; `page`, `columns`, `numbering` and `[meta]` on a deck.
+- **A directive inside a table cell is refused (`#51`):** `| ::: figure ... |` printed the words of
+  the directive. A directive in a cell, a list item, a heading or an indented line is now an error at
+  its place (`S017`).
 
 ### Changed
 
