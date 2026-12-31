@@ -18,7 +18,7 @@ fn sample(key: &str) -> (&'static str, &'static str) {
         "frame" => ("mat", ""),
         "scene_width" => ("300", ""),
         "scene_height" => ("300", "scene_width = 300"),
-        "template" => ("section", ""),
+        "template" => ("section", "title = \"T\""),
         "subtitle" => ("\"A subtitle\"", ""),
         "kicker" => ("\"A kicker\"", ""),
         "metric" => ("\"42\"", ""),
@@ -188,7 +188,11 @@ fn a_frontmatter_key_without_effect_is_refused() {
             .iter()
             .find(|d| d.code == "S015")
             .unwrap_or_else(|| panic!("{lines}: {:#?}", report.diagnostics));
-        assert!(finding.message.contains(advice), "{lines}: {}", finding.message);
+        assert!(
+            finding.message.contains(advice),
+            "{lines}: {}",
+            finding.message
+        );
         assert!(finding.span.is_some_and(|s| s.lo >= 4), "{lines}");
     }
     let (_, light) = check_source("+++\ntheme = \"light\"\n+++\n\nText.\n");
@@ -218,6 +222,90 @@ fn a_directive_in_text_is_refused_where_it_stands() {
                 .iter()
                 .any(|d| d.code == "S017" && d.span.is_some_and(|s| s.lo == at)),
             "{body:?}: {:#?}",
+            report.diagnostics
+        );
+    }
+}
+
+/// `#53`: the title slide takes the deck's title, and a blank slide is refused.
+#[test]
+fn a_title_slide_takes_the_deck_title_and_a_blank_slide_is_refused() {
+    let (_, report) = outcome(
+        &deck("::: slide cover { template = title }\n:::\n"),
+        &assets(),
+    );
+    assert!(report.ok, "{:#?}", report.diagnostics);
+    assert!(
+        report.reading[0].summary.contains("Test deck"),
+        "{}",
+        report.reading[0].summary
+    );
+    for body in [
+        "::: slide one {}\n::: notes\nSay it.\n:::\n:::\n",
+        "::: slide one { title = \"T\" }\n:::\n::: slide two {}\n:::\n",
+        "",
+    ] {
+        let src = if body.starts_with("::: slide one {}") {
+            format!("+++\nkind = \"deck\"\n+++\n\n{body}")
+        } else {
+            deck(body)
+        };
+        let (_, report) = outcome(&src, &assets());
+        assert!(
+            report.diagnostics.iter().any(|d| d.code == "L013"),
+            "{body:?}: {:#?}",
+            report.diagnostics
+        );
+    }
+}
+
+/// A block that a template or a box would leave out is refused at the block.
+#[test]
+fn a_block_that_would_not_be_drawn_is_refused() {
+    let slide = |attrs: &str, body: &str| deck(&format!("::: slide s {{ {attrs} }}\n{body}:::\n"));
+    let cases = [
+        (slide("template = title", "Lost words.\n"), "Lost words"),
+        (
+            slide(
+                "template = split, title = \"T\", kicker = \"K\"",
+                "Words.\n",
+            ),
+            ":::",
+        ),
+        (
+            slide("template = split, title = \"T\"", "```\nlost\n```\n"),
+            "```",
+        ),
+        (
+            slide(
+                "template = split, title = \"T\"",
+                "::: figure { src = \"a.png\" }\n::: figure { src = \"b.png\" }\n",
+            ),
+            "::: figure { src = \"b",
+        ),
+        (
+            slide("template = figure, title = \"T\"", "Lost words.\n"),
+            "Lost words",
+        ),
+        (
+            slide("template = metrics, title = \"T\"", "Lost words.\n"),
+            "Lost words",
+        ),
+        (deck("Lost words.\n"), "Lost words"),
+        (doc("::: callout\n- lost item\n:::\n"), "- lost"),
+        (doc("::: card { title = \"T\" }\nx\n:::\n"), "::: card"),
+        (doc("::: figure-grid\n:::\n"), "::: figure-grid"),
+    ];
+    for (src, at) in cases {
+        let (_, report) = outcome(&src, &assets());
+        let lo = u32::try_from(src.find(at).expect("written")).expect("short");
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| matches!(d.code.as_str(), "R006" | "S010")
+                    && d.span.is_some_and(|s| s.lo == lo)),
+            "{src:?}: {:#?}",
             report.diagnostics
         );
     }

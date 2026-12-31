@@ -18,6 +18,12 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 - **A directive inside a table cell is refused (`#51`):** `| ::: figure ... |` printed the words of
   the directive. A directive in a cell, a list item, a heading or an indented line is now an error at
   its place (`S017`).
+- **No content is left out and no slide comes out blank (`#53`):** A `title` slide without a title
+  now takes the deck's `title` and `subtitle`, and a slide with nothing on it is refused (`L013`).
+  A block that a slide template or a box would not draw (a list in a callout, prose on a `title`
+  slide, a second figure on one side, a `card` in a document) was left out without a word; it is
+  refused at its place (`R006`, `S010`). Speaker notes now keep their lists, and a card without a
+  title no longer reads "Card".
 
 ### Changed
 

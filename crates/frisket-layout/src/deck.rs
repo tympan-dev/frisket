@@ -62,7 +62,7 @@ pub fn layout_deck(
     let mut slides = Vec::new();
     let mut reading = Vec::new();
 
-    for (idx, block) in doc.blocks.iter().enumerate() {
+    for block in &doc.blocks {
         if let BlockKind::Container {
             kind: ContainerKind::Slide,
             id,
@@ -73,8 +73,9 @@ pub fn layout_deck(
             let slide_num = (slides.len() + 1) as u32;
             let slide_id = id.clone().unwrap_or_else(|| format!("slide-{slide_num}"));
             let tmpl = parse_template(attrs, slide_num, block.span, &mut diags);
+            let parts = slide_parts(doc, tmpl, attrs, children, &refs);
             let slide = layout_single_slide(
-                slide_num, slide_id, tmpl, attrs, children, bounds, kit, &refs, &measurer, assets,
+                slide_num, slide_id, tmpl, attrs, parts, bounds, kit, &refs, &measurer, assets,
                 block.span, &mut diags,
             );
             let fill_pct = estimate_slide_fill(&slide, bounds);
@@ -92,18 +93,12 @@ pub fn layout_deck(
                     slide.word_count
                 ),
             });
+            check_slide_shows_something(&slide, block.span, &mut diags);
             slides.push(slide);
-        } else if idx == 0 && doc.frontmatter.title.is_some() {
-            diags.push(Diagnostic {
-                code: "S010".to_owned(),
-                severity: Severity::Error,
-                message:
-                    "top-level blocks in `kind = \"deck\"` must be inside `::: slide` containers"
-                        .to_owned(),
-                span: Some(block.span),
-                fixes: Vec::new(),
-            });
         }
+    }
+    if slides.is_empty() {
+        diags.push(blank("the deck has no `::: slide`".to_owned(), None));
     }
 
     (
@@ -185,7 +180,7 @@ fn layout_single_slide(
     id: String,
     template: SlideTemplate,
     attrs: &std::collections::BTreeMap<String, AttrValue>,
-    children: &[Block],
+    parts: SlideParts<'_>,
     bounds: Rect,
     kit: &KitSpec,
     refs: &RefLabels,
@@ -194,7 +189,7 @@ fn layout_single_slide(
     span: Span,
     diags: &mut Vec<Diagnostic>,
 ) -> PlacedSlide {
-    let (raw_title, subtitle, notes, body_blocks) = split_slide_parts(attrs, children, refs);
+    let (raw_title, subtitle, notes, body_blocks) = parts;
     let content_w = bounds.x1 - bounds.x0;
     let title_sz = if matches!(
         template,
@@ -328,11 +323,31 @@ fn layout_single_slide(
     }
 }
 
+/// Title, subtitle, speaker notes and the remaining blocks of a slide.
+type SlideParts<'a> = (String, Option<String>, String, Vec<&'a Block>);
+
+/// Take a slide apart; a `title` slide that names no title takes the deck's.
+fn slide_parts<'a>(
+    doc: &Document,
+    template: SlideTemplate,
+    attrs: &std::collections::BTreeMap<String, AttrValue>,
+    children: &'a [Block],
+    refs: &RefLabels,
+) -> SlideParts<'a> {
+    let (mut title, mut subtitle, notes, body) = split_slide_parts(attrs, children, refs);
+    if title.is_empty() && template == SlideTemplate::Title {
+        let deck = &doc.frontmatter;
+        title = deck.title.as_deref().map(typeset_prose).unwrap_or_default();
+        subtitle = subtitle.or_else(|| deck.subtitle.as_deref().map(typeset_prose));
+    }
+    (title, subtitle, notes, body)
+}
+
 fn split_slide_parts<'a>(
     attrs: &std::collections::BTreeMap<String, AttrValue>,
     children: &'a [Block],
     refs: &RefLabels,
-) -> (String, Option<String>, String, Vec<&'a Block>) {
+) -> SlideParts<'a> {
     let mut title = match attrs.get("title") {
         Some(AttrValue::Str(s)) => typeset_prose(s),
         _ => String::new(),
@@ -352,17 +367,63 @@ fn split_slide_parts<'a>(
                 kind: ContainerKind::Notes,
                 children: nkids,
                 ..
-            } => {
-                for nk in nkids {
-                    if let BlockKind::Paragraph { inlines } = &nk.kind {
-                        notes_parts.push(flatten_runs(&inlines_to_runs(inlines, refs)));
-                    }
-                }
-            }
+            } => notes_parts.extend(nkids.iter().flat_map(|nk| note_text(nk, refs))),
             _ => body.push(b),
         }
     }
     (title, subtitle, notes_parts.join("\n\n"), body)
+}
+
+/// The words of one block of speaker notes.
+fn note_text(block: &Block, refs: &RefLabels) -> Option<String> {
+    let text = |inlines| flatten_runs(&inlines_to_runs(inlines, refs));
+    match &block.kind {
+        BlockKind::Paragraph { inlines } => Some(text(inlines)),
+        BlockKind::List { items, .. } => Some(
+            items
+                .iter()
+                .map(|item| format!("- {}", text(item)))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
+        _ => None,
+    }
+}
+
+fn blank(message: String, span: Option<Span>) -> Diagnostic {
+    Diagnostic {
+        code: "L013".to_owned(),
+        severity: Severity::Error,
+        message,
+        span,
+        fixes: Vec::new(),
+    }
+}
+
+/// Refuse a slide that would be a blank page.
+fn check_slide_shows_something(slide: &PlacedSlide, span: Span, diags: &mut Vec<Diagnostic>) {
+    let shows = |element: &PlacedSlideElement| match &element.kind {
+        SlideElementKind::HeroTitle {
+            title_lines,
+            subtitle,
+            kicker,
+        } => !title_lines.is_empty() || subtitle.is_some() || kicker.is_some(),
+        SlideElementKind::TextSlot {
+            paragraphs,
+            bullets,
+            ..
+        } => !paragraphs.is_empty() || !bullets.is_empty(),
+        _ => true,
+    };
+    if slide.title_lines.is_empty() && !slide.elements.iter().any(shows) {
+        diags.push(blank(
+            format!(
+                "slide {} has nothing on it; give it a `title` or content (speaker notes are not on the slide)",
+                slide.index
+            ),
+            Some(span),
+        ));
+    }
 }
 
 fn verify_slide_disjoint(

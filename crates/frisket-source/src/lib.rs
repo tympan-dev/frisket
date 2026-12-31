@@ -4,6 +4,7 @@
 
 mod attrs;
 mod blocks;
+mod drawn;
 pub mod fmt;
 pub mod frontmatter;
 mod inline;

@@ -11,6 +11,8 @@ use frisket_model::ast::{
 };
 use frisket_model::diag::{Diagnostic, Severity};
 
+use crate::drawn::check_drawn;
+
 /// Validate heading steps, regular-tree containment, duplicate IDs, and typed `@ns:id` references.
 #[must_use]
 pub fn check_semantics(doc: &Document) -> Vec<Diagnostic> {
@@ -30,6 +32,7 @@ pub fn check_semantics(doc: &Document) -> Vec<Diagnostic> {
     );
 
     check_refs_in_blocks(&doc.blocks, &declared, &mut diags);
+    check_drawn(doc, &mut diags);
     diags
 }
 
