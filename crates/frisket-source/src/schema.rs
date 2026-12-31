@@ -95,7 +95,7 @@ pub const PLACES: &[Place] = &[
     place("figure", FIGURE_KEYS, true),
     place("asset", FIGURE_KEYS, true),
     place("divider", &[], false),
-    place("table", &[], true),
+    place("table", &[key("caption", ValueType::Text)], true),
     place("code", &[], false),
     place("span", SPAN_KEYS, false),
 ];

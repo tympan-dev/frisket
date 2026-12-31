@@ -11,7 +11,7 @@ use frisket_model::patch::{
 };
 use frisket_source::{check_semantics, emit_typst, parse_document};
 
-use crate::{check_deck_with_assets, check_source_with_assets, tympan_bridge};
+use crate::{check_deck_with_assets, evaluate_with_tympan, tympan_bridge};
 
 /// Emit a deterministic `.typ` Typst source file from a verified Frisket Mark document (`#19`).
 #[tauten::pure]
@@ -54,8 +54,7 @@ pub fn reconcile_doc_snapshot_for_tab(
     assets: &AssetMap,
     tab_override: Option<&str>,
 ) -> (Option<PatchBundle>, Option<String>, Report) {
-    let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
-    let (placed, mut report) = check_source_with_assets(src, &compiled.assets);
+    let (placed, mut report, compiled) = evaluate_with_tympan(src, assets);
     let Some(doc) = placed else {
         return (None, None, report);
     };
@@ -89,8 +88,7 @@ pub fn reconcile_doc_empty(
     assets: &AssetMap,
     tab_id: Option<String>,
 ) -> (Option<PatchBundle>, Option<String>, Report) {
-    let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
-    let (placed, mut report) = check_source_with_assets(src, &compiled.assets);
+    let (placed, mut report, compiled) = evaluate_with_tympan(src, assets);
     let Some(doc) = placed else {
         return (None, None, report);
     };
@@ -216,7 +214,6 @@ fn placed_doc_plain_text(doc: &PlacedDoc) -> String {
                 );
             }
             PlacedKind::Code { lines: cl, .. } => lines.push(cl.join("\n")),
-            PlacedKind::Math { body, .. } => lines.push(body.clone()),
             PlacedKind::Callout {
                 title, paragraphs, ..
             } => {

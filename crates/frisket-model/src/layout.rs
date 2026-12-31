@@ -193,11 +193,6 @@ pub enum PlacedKind {
         lang: Option<String>,
         lines: Vec<String>,
     },
-    Math {
-        id: Option<String>,
-        number: Option<String>,
-        body: String,
-    },
     Callout {
         role: String,
         title: String,

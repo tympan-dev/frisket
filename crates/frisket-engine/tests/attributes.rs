@@ -61,7 +61,10 @@ fn source(place: &Place, key: &str, attrs: &str) -> String {
             "::: {} {{ src = \"{file}\", {attrs} }}\n",
             place.name
         )),
-        "divider" | "table" => doc(&format!("::: {} {{ {attrs} }}\n", place.name)),
+        "divider" => doc(&format!("::: divider {{ {attrs} }}\n")),
+        "table" => doc(&format!(
+            "::: table t {{ {attrs} }}\n| A |\n| --- |\n| x |\n:::\n"
+        )),
         "code" => doc(&format!("```text {{ {attrs} }}\nx = 1\n```\n")),
         "span" => doc(&format!("See [the word]{{ {attrs} }} here.\n")),
         other => panic!("say how `{other}` is written in this test"),

@@ -6,9 +6,7 @@ use frisket_model::layout::{KitSpec, PlacedKind, PlacedLine, PlacedSubFigure};
 
 use crate::pkg_xml::{escape_xml, hex6, sub_to_emu, sub_to_half_pt, sub_to_twip};
 use crate::runs::{RunProps, push_run, render_lines_docx};
-use crate::tables::{
-    render_callout, render_code, render_figure, render_math, render_meta_table, render_table,
-};
+use crate::tables::{render_callout, render_code, render_figure, render_meta_table, render_table};
 
 /// Returns whether a block ends with a top-level `<w:tbl>` (used for Kix non-adjacent-table guard).
 #[must_use]
@@ -16,7 +14,6 @@ pub(crate) fn ends_with_table(kind: &PlacedKind) -> bool {
     match kind {
         PlacedKind::TitleBanner { meta, .. } => !meta.is_empty(),
         PlacedKind::Code { .. }
-        | PlacedKind::Math { .. }
         | PlacedKind::Callout { .. }
         | PlacedKind::Table { .. }
         | PlacedKind::FigureGrid { .. } => true,
@@ -30,7 +27,6 @@ pub(crate) fn starts_with_table(kind: &PlacedKind) -> bool {
     matches!(
         kind,
         PlacedKind::Code { .. }
-            | PlacedKind::Math { .. }
             | PlacedKind::Callout { .. }
             | PlacedKind::Table { .. }
             | PlacedKind::FigureGrid { .. }
@@ -74,7 +70,6 @@ pub(crate) fn render_block_docx(
         } => render_heading(*level, number, text, kit, out),
         PlacedKind::Paragraph { lines } => render_paragraph(lines, kit, out),
         PlacedKind::Code { lang, lines } => render_code(lang.as_deref(), lines, kit, out),
-        PlacedKind::Math { number, body, .. } => render_math(number.as_deref(), body, kit, out),
         PlacedKind::Callout {
             role,
             title,

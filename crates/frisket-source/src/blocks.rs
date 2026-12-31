@@ -38,7 +38,8 @@ pub(crate) fn parse_directive(
         header_line.text.find(kind_str).unwrap_or(0),
         header_line.text.trim_end().len() - rest.len(),
     );
-    let known = container_kind(kind_str).is_some() || leaf_kind(kind_str).is_some();
+    let known =
+        container_kind(kind_str).is_some() || leaf_kind(kind_str).is_some() || kind_str == "table";
     if !known {
         diags.push(unknown_directive(kind_str, header_line.start + word_at));
         *pos += 1;
@@ -59,15 +60,17 @@ pub(crate) fn parse_directive(
             diags,
         ));
     }
-    leaf_kind(kind_str)
-        .map(|lkind| parse_leaf_dir(src, lines, pos, header_line, lkind, id, attrs, diags))
+    if kind_str == "table" {
+        return parse_table_dir(lines, pos, id, attrs, diags);
+    }
+    leaf_kind(kind_str).map(|lkind| parse_leaf_dir(pos, header_line, lkind, id, attrs))
 }
 
 fn unknown_directive(word: &str, lo: usize) -> Diagnostic {
     let names: Vec<&str> = PLACES
         .iter()
         .map(|p| p.name)
-        .filter(|n| container_kind(n).is_some() || leaf_kind(n).is_some())
+        .filter(|n| container_kind(n).is_some() || leaf_kind(n).is_some() || *n == "table")
         .collect();
     let span = span_from(lo, lo + word.len());
     let near = nearest(word, &names);
@@ -127,57 +130,72 @@ fn parse_container_dir(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn parse_leaf_dir(
-    src: &str,
-    lines: &[LineRec<'_>],
     pos: &mut usize,
     header_line: LineRec<'_>,
     kind: LeafKind,
     id: Option<String>,
     attrs: BTreeMap<String, AttrValue>,
-    diags: &mut Vec<Diagnostic>,
 ) -> Block {
     *pos += 1;
-    if kind != LeafKind::Table {
-        return Block {
-            span: line_span(header_line),
-            kind: BlockKind::Leaf {
-                kind,
-                id,
-                attrs,
-                body: None,
-            },
-        };
-    }
-    let body_start = lines.get(*pos).map_or(src.len(), |l| l.start);
-    let closed = (*pos..lines.len()).find(|&idx| lines[idx].text.trim() == ":::");
-    let (body, end_byte) = match closed {
-        Some(close_idx) => {
-            *pos = close_idx + 1;
-            (
-                Some(src[body_start..lines[close_idx].start].to_owned()),
-                lines[close_idx].end,
-            )
-        }
-        None => {
-            diags.push(err(
-                "S004",
-                "unclosed `::: table` directive (missing closing `:::`)",
-                Some(line_span(header_line)),
-                Vec::new(),
-            ));
-            (None, header_line.end)
-        }
-    };
     Block {
-        span: span_from(header_line.start, end_byte),
+        span: line_span(header_line),
         kind: BlockKind::Leaf {
             kind,
             id,
             attrs,
-            body,
+            body: None,
         },
+    }
+}
+
+/// `::: table id { caption = "..." }`, one pipe table, `:::`: the way to name a table.
+fn parse_table_dir(
+    lines: &[LineRec<'_>],
+    pos: &mut usize,
+    id: Option<String>,
+    mut attrs: BTreeMap<String, AttrValue>,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<Block> {
+    let header = lines[*pos];
+    *pos += 1;
+    skip_blank(lines, pos);
+    let table = (*pos < lines.len() && is_pipe_table_start(lines, *pos))
+        .then(|| parse_pipe_table(lines, pos, diags));
+    skip_blank(lines, pos);
+    let end = lines.get(*pos).filter(|l| l.text.trim() == ":::");
+    let (Some(mut table), Some(end)) = (table, end) else {
+        diags.push(err(
+            "S017",
+            "`::: table` holds one pipe table and closes with `:::`",
+            Some(line_span(header)),
+            Vec::new(),
+        ));
+        while *pos < lines.len() && lines[*pos].text.trim() != ":::" {
+            *pos += 1;
+        }
+        *pos += 1;
+        return None;
+    };
+    *pos += 1;
+    table.span = span_from(header.start, end.end);
+    if let BlockKind::PipeTable {
+        id: table_id,
+        caption,
+        ..
+    } = &mut table.kind
+    {
+        *table_id = id;
+        if let Some(AttrValue::Str(words)) = attrs.remove("caption") {
+            *caption = Some(words);
+        }
+    }
+    Some(table)
+}
+
+fn skip_blank(lines: &[LineRec<'_>], pos: &mut usize) {
+    while *pos < lines.len() && lines[*pos].text.trim().is_empty() {
+        *pos += 1;
     }
 }
 
@@ -203,7 +221,6 @@ fn leaf_kind(s: &str) -> Option<LeafKind> {
         "figure" => Some(LeafKind::Figure),
         "asset" => Some(LeafKind::Asset),
         "divider" => Some(LeafKind::Divider),
-        "table" => Some(LeafKind::Table),
         _ => None,
     }
 }
@@ -230,13 +247,28 @@ pub(crate) fn parse_pipe_table(
     let mut rows = Vec::new();
     while *pos < lines.len() && lines[*pos].text.starts_with('|') && lines[*pos].text.ends_with('|')
     {
-        rows.push(parse_pipe_row(lines[*pos], diags));
+        let row = parse_pipe_row(lines[*pos], diags);
+        if row.len() > headers.len() {
+            diags.push(err(
+                "S017",
+                &format!(
+                    "this row has {} cells and the header {}; the cells past the last column would not be drawn (write a `|` inside a cell as words)",
+                    row.len(),
+                    headers.len()
+                ),
+                Some(line_span(lines[*pos])),
+                Vec::new(),
+            ));
+        }
+        rows.push(row);
         end_byte = lines[*pos].end;
         *pos += 1;
     }
     Block {
         span: span_from(start_byte, end_byte),
         kind: BlockKind::PipeTable {
+            id: None,
+            caption: None,
             headers,
             aligns,
             rows,
@@ -350,6 +382,14 @@ pub(crate) fn parse_paragraph(
     let start_byte = lines[*pos].start;
     let mut end_byte = lines[*pos].end;
     let mut para_text = String::new();
+    if lines[*pos].text.starts_with("{#") {
+        diags.push(err(
+            "S017",
+            "an `{#id}` stands on a heading or `$$` line; a table takes its id from `::: table id` around it",
+            Some(line_span(lines[*pos])),
+            Vec::new(),
+        ));
+    }
     while *pos < lines.len() {
         let cur = lines[*pos];
         let t = cur.text.trim();

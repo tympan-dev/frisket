@@ -4,7 +4,23 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+
+- **Displayed formulas are typeset (`#50`):** A `$$` block was printed as typewriter source. It is set
+  as mathematics (the LaTeX subset of `tympan guide math`) in every output, with its number beside
+  it; a formula that cannot be set is refused (`F004`), as is one wider than the column (`L014`).
+- **Named tables (`#50`):** `::: table id { caption = "..." }` around a pipe table prints "Table n"
+  above it and `@tbl:id` refers to it. It drew an empty box and dropped the table.
+- **A list of references (`#50`):** The sources of `[cite]` are listed at the end of a document; the
+  numbers `@cite:key` printed led nowhere.
+
 ### Breaking
+
+- **Source text is no longer printed for what is not set (`#50`):** Footnotes, a stray `{#id}` line,
+  a table row with more cells than its header (the extra cells were dropped), and references on
+  slides are refused at their place (`S017`, `R005`). A `@sec:` reference to a heading without a
+  number reads as the heading's title, not "Section 2", and theorems and lemmas are numbered in
+  their titles.
 
 - **An attribute that would be ignored is an error (`#54`):** An unknown key, a value of the wrong
   kind, a key given twice, an id on something nothing can refer to, attributes on a code fence or a

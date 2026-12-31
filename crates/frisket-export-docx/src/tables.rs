@@ -155,64 +155,6 @@ pub(crate) fn render_code(lang: Option<&str>, lines: &[String], kit: &KitSpec, o
     out.push_str("</w:p></w:tc></w:tr></w:tbl>\n");
 }
 
-pub(crate) fn render_math(number: Option<&str>, body: &str, kit: &KitSpec, out: &mut String) {
-    let surf = hex6(&kit.palette.surface_hex);
-    let content_twips = sub_to_twip(kit.page.width_sub - 2 * kit.page.margin_x_sub).max(4000);
-    let num_twips = if number.is_some() { 960 } else { 0 };
-    let body_twips = (content_twips - num_twips).max(2000);
-    out.push_str(
-        "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/>\
-         <w:tblBorders><w:top w:val=\"none\"/><w:bottom w:val=\"none\"/><w:left w:val=\"none\"/><w:right w:val=\"none\"/><w:insideH w:val=\"none\"/><w:insideV w:val=\"none\"/></w:tblBorders>\
-         <w:tblCellMar><w:top w:w=\"180\" w:type=\"dxa\"/><w:bottom w:w=\"180\" w:type=\"dxa\"/><w:left w:w=\"240\" w:type=\"dxa\"/><w:right w:w=\"240\" w:type=\"dxa\"/></w:tblCellMar>\
-         </w:tblPr><w:tblGrid>",
-    );
-    out.push_str(&format!("<w:gridCol w:w=\"{body_twips}\"/>"));
-    if number.is_some() {
-        out.push_str(&format!("<w:gridCol w:w=\"{num_twips}\"/>"));
-    }
-    out.push_str("</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>");
-    let body_pct = if number.is_some() { 4300 } else { 5000 };
-    out.push_str(&format!(
-        "<w:tc><w:tcPr><w:tcW w:w=\"{body_pct}\" w:type=\"pct\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{surf}\"/></w:tcPr>\
-         <w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr>"
-    ));
-    push_run(
-        out,
-        &RunProps {
-            font: &kit.fonts.mono,
-            size_half_pt: 20,
-            color_hex: &kit.palette.ink_hex,
-            bold: false,
-            italic: false,
-            underline: false,
-            fill_hex: None,
-        },
-        body,
-    );
-    out.push_str("</w:p></w:tc>");
-    if let Some(num) = number {
-        out.push_str(&format!(
-            "<w:tc><w:tcPr><w:tcW w:w=\"700\" w:type=\"pct\"/><w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{surf}\"/></w:tcPr>\
-             <w:p><w:pPr><w:jc w:val=\"right\"/><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr>"
-        ));
-        push_run(
-            out,
-            &RunProps {
-                font: &kit.fonts.heading,
-                size_half_pt: 19,
-                color_hex: &kit.palette.muted_hex,
-                bold: false,
-                italic: false,
-                underline: false,
-                fill_hex: None,
-            },
-            num,
-        );
-        out.push_str("</w:p></w:tc>");
-    }
-    out.push_str("</w:tr></w:tbl>\n");
-}
-
 pub(crate) fn render_callout(
     role: &str,
     title: &str,

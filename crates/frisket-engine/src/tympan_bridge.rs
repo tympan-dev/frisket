@@ -11,6 +11,7 @@ use tympan_model::chart::NoData;
 /// Compiled Tympan figures for one document run.
 pub(crate) struct CompiledTympan {
     pub(crate) assets: AssetMap,
+    theme: String,
     pub(crate) vectors: BTreeMap<String, TympanVector>,
     pub(crate) diagnostics: Vec<Diagnostic>,
 }
@@ -23,79 +24,76 @@ pub(crate) struct CompiledTympan {
 /// - `diagnostics`: `F003` errors if any Tympan figure fails Tympan's own checker.
 #[must_use]
 pub(crate) fn compile_tympan_assets(assets: &AssetMap, theme: &str) -> CompiledTympan {
-    if assets.tympan_sources.is_empty() {
-        return CompiledTympan {
-            assets: assets.clone(),
-            vectors: BTreeMap::new(),
-            diagnostics: Vec::new(),
-        };
-    }
-
-    let mut enriched = assets.clone();
-    let mut vectors = BTreeMap::new();
-    let mut diagnostics = Vec::new();
-
+    let mut compiled = CompiledTympan {
+        assets: assets.clone(),
+        theme: theme.to_owned(),
+        vectors: BTreeMap::new(),
+        diagnostics: Vec::new(),
+    };
     for (src_path, toml_bytes) in &assets.tympan_sources {
-        let vec_opts = Options {
-            theme,
-            want: Want::ReportOnly,
-            geometry: false,
-        };
-        let (outcome, checked) = run_drawing(src_path, toml_bytes, None, &NoData, &vec_opts);
-        if !outcome.report.ok() {
-            for d in &outcome.report.findings().diagnostics {
-                if d.blocks {
-                    diagnostics.push(Diagnostic {
-                        code: "F003".to_owned(),
-                        severity: Severity::Error,
-                        message: format!(
-                            "tympan figure `{src_path}` ({}): {}",
-                            d.slug(),
-                            d.message
-                        ),
-                        span: None,
-                        fixes: Vec::new(),
-                    });
-                }
-            }
-            if diagnostics.is_empty() {
-                diagnostics.push(Diagnostic {
+        if let Err(why) = compile_figure(&mut compiled, src_path, toml_bytes, 3) {
+            compiled
+                .diagnostics
+                .extend(why.into_iter().map(|w| Diagnostic {
                     code: "F003".to_owned(),
                     severity: Severity::Error,
-                    message: format!("tympan figure `{src_path}` failed verification"),
+                    message: format!("tympan figure `{src_path}` {w}"),
                     span: None,
                     fixes: Vec::new(),
-                });
-            }
-            continue;
-        }
-        if let Some(cd) = checked {
-            vectors.insert(
-                src_path.clone(),
-                TympanVector {
-                    drawing: cd.drawing,
-                    kit: cd.kit,
-                },
-            );
-        }
-        let png_opts = Options {
-            theme,
-            want: Want::Bare(Bare::Png {
-                width: None,
-                scale: 3,
-                upscale: false,
-            }),
-            geometry: false,
-        };
-        let png_out = run(src_path, toml_bytes, None, &png_opts);
-        if let Some(png_bytes) = png_out.artifact {
-            enriched.pngs.insert(src_path.clone(), png_bytes);
+                }));
         }
     }
+    compiled
+}
 
-    CompiledTympan {
-        assets: enriched,
-        vectors,
-        diagnostics,
+/// Compile one figure under `name` at `scale` pixels per unit, or say why Tympan refused it.
+pub(crate) fn compile_figure(
+    compiled: &mut CompiledTympan,
+    name: &str,
+    toml_bytes: &[u8],
+    scale: u32,
+) -> Result<(), Vec<String>> {
+    let vec_opts = Options {
+        theme: &compiled.theme,
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    let (outcome, checked) = run_drawing(name, toml_bytes, None, &NoData, &vec_opts);
+    if !outcome.report.ok() {
+        let mut why: Vec<String> = outcome
+            .report
+            .findings()
+            .diagnostics
+            .iter()
+            .filter(|d| d.blocks)
+            .map(|d| format!("({}): {}", d.slug(), d.message))
+            .collect();
+        if why.is_empty() {
+            why.push("failed verification".to_owned());
+        }
+        return Err(why);
     }
+    let png_opts = Options {
+        theme: &compiled.theme,
+        want: Want::Bare(Bare::Png {
+            width: None,
+            scale,
+            upscale: false,
+        }),
+        geometry: false,
+    };
+    let png = run(name, toml_bytes, None, &png_opts).artifact;
+    if let Some(cd) = checked {
+        compiled.vectors.insert(
+            name.to_owned(),
+            TympanVector {
+                drawing: cd.drawing,
+                kit: cd.kit,
+            },
+        );
+    }
+    if let Some(png) = png {
+        compiled.assets.pngs.insert(name.to_owned(), png);
+    }
+    Ok(())
 }

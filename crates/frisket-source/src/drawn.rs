@@ -46,7 +46,6 @@ fn leaf_word(kind: LeafKind) -> &'static str {
         LeafKind::Figure => "figure",
         LeafKind::Asset => "asset",
         LeafKind::Divider => "divider",
-        LeafKind::Table => "table",
     }
 }
 
@@ -221,6 +220,18 @@ fn check_region(blocks: &[&Block], diags: &mut Vec<Diagnostic>) {
         .iter()
         .position(|b| is_figure(b) || matches!(b.kind, BlockKind::PipeTable { .. }));
     for (idx, block) in blocks.iter().enumerate() {
+        if matches!(
+            &block.kind,
+            BlockKind::PipeTable { id, caption, .. } if id.is_some() || caption.is_some()
+        ) {
+            refuse(
+                "R006",
+                "a slide numbers no tables; write the pipe table without `::: table`, and its caption in the slide title"
+                    .to_owned(),
+                block.span,
+                diags,
+            );
+        }
         let text = matches!(
             block.kind,
             BlockKind::Paragraph { .. } | BlockKind::List { .. }

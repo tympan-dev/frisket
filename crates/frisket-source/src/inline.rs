@@ -186,9 +186,14 @@ fn parse_bracket(
     if text[i..].starts_with("[^")
         && let Some(rel_end) = text[i + 2..].find(']')
     {
-        let id = text[i + 2..i + 2 + rel_end].to_owned();
-        let span = span_from(base_offset + i, base_offset + i + 2 + rel_end + 1);
-        return (Some(Inline::FootnoteRef { id, span }), i + 2 + rel_end + 1);
+        let end = i + 2 + rel_end + 1;
+        diags.push(err(
+            "S017",
+            "footnotes are not set; put the note in the text in parentheses, or cite a source with `@cite:key` and `[cite]` in the frontmatter",
+            Some(span_from(base_offset + i, base_offset + end)),
+            Vec::new(),
+        ));
+        return (None, end);
     }
     if let Some(close_br) = text[i + 1..].find(']') {
         let after_idx = i + 1 + close_br + 1;

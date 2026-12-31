@@ -5,6 +5,7 @@
 pub mod before;
 pub mod deck_pipe;
 pub mod fix;
+mod formula;
 pub mod guide;
 mod place;
 pub mod reconcile;
@@ -118,11 +119,11 @@ pub fn check_source_with_assets(src: &str, assets: &AssetMap) -> (Option<PlacedD
     (placed, report)
 }
 
-fn evaluate_with_tympan(
+pub(crate) fn evaluate_with_tympan(
     src: &str,
     assets: &AssetMap,
 ) -> (Option<PlacedDoc>, Report, tympan_bridge::CompiledTympan) {
-    let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
+    let mut compiled = tympan_bridge::compile_tympan_assets(assets, "light");
     let (doc_opt, mut diags) = parse_document(src);
     let Some(doc) = doc_opt else {
         place::place_findings(src, &mut diags);
@@ -138,6 +139,7 @@ fn evaluate_with_tympan(
     let (kit, kit_diags) = resolve_kit(&doc.frontmatter.kit, doc.frontmatter.page);
     diags.extend(kit_diags);
     check_doc_roles(src, &doc, &kit, &mut diags);
+    formula::compile_formulas(&doc, &mut compiled, &mut diags);
 
     let (placed, reading, layout_diags) =
         layout_document(&doc, &kit, layout_fonts_for(&kit), &compiled.assets);

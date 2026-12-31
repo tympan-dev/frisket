@@ -10,7 +10,7 @@ use crate::docs_styles::{
 };
 use crate::myers::utf16_len;
 
-use super::tables::{lower_callout, lower_code_or_math, lower_figure_grid, lower_table};
+use super::tables::{lower_callout, lower_code, lower_figure_grid, lower_table};
 use super::{EmittedElement, PendingImage, ensure_table_guard};
 
 pub(super) fn lower_block(
@@ -78,17 +78,13 @@ pub(super) fn lower_block(
             });
         }
         PlacedKind::Code { lang, lines } => {
-            lower_code_or_math(
+            lower_code(
                 lang.as_deref(),
                 &lines.join("\n"),
-                true,
                 kit,
                 elements,
                 table_ordinal,
             );
-        }
-        PlacedKind::Math { number, body, .. } => {
-            lower_code_or_math(number.as_deref(), body, false, kit, elements, table_ordinal);
         }
         PlacedKind::Callout {
             role,

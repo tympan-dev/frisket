@@ -49,6 +49,9 @@ pub fn emit_typst(doc: &Document) -> String {
         emit_block(block, &mut out);
         out.push('\n');
     }
+    if !numbered {
+        link_unnumbered_sections(doc, &mut out);
+    }
 
     if !doc.frontmatter.cite.is_empty() {
         out.push_str("= References\n\n");
@@ -61,6 +64,34 @@ pub fn emit_typst(doc: &Document) -> String {
         }
     }
     out
+}
+
+/// Typst cannot refer to an unnumbered heading by number, so its title is linked instead.
+fn link_unnumbered_sections(doc: &Document, out: &mut String) {
+    let mut headings: Vec<(&String, String)> = doc
+        .blocks
+        .iter()
+        .filter_map(|b| match &b.kind {
+            BlockKind::Heading {
+                id: Some(id),
+                inlines,
+                ..
+            } => {
+                let mut title = String::new();
+                emit_inlines(inlines, &mut title);
+                Some((id, title))
+            }
+            _ => None,
+        })
+        .collect();
+    // Longest first, so that `a` does not take the start of `ab`.
+    headings.sort_by_key(|(id, _)| std::cmp::Reverse(id.len()));
+    for (id, title) in headings {
+        *out = out.replace(
+            &format!("@sec-{id}"),
+            &format!("#link(<sec-{id}>)[{title}]"),
+        );
+    }
 }
 
 fn emit_block(block: &Block, out: &mut String) {
@@ -140,23 +171,13 @@ fn emit_block(block: &Block, out: &mut String) {
             }
             out.push('\n');
         }
-        BlockKind::PipeTable { headers, rows, .. } => {
-            let cols = headers.len().max(1);
-            out.push_str(&format!("#table(columns: {cols},\n"));
-            for h in headers {
-                out.push_str("  [*");
-                emit_inlines(h, out);
-                out.push_str("*],\n");
-            }
-            for r in rows {
-                for c in r {
-                    out.push_str("  [");
-                    emit_inlines(c, out);
-                    out.push_str("],\n");
-                }
-            }
-            out.push_str(")\n");
-        }
+        BlockKind::PipeTable {
+            id,
+            caption,
+            headers,
+            rows,
+            ..
+        } => emit_table(id.as_deref(), caption.as_deref(), headers, rows, out),
         BlockKind::List { ordered, items } => {
             let marker = if *ordered { "+" } else { "-" };
             for item in items {
@@ -167,6 +188,41 @@ fn emit_block(block: &Block, out: &mut String) {
             }
         }
     }
+}
+
+/// A named or captioned table is a `#figure`, so that Typst numbers it.
+fn emit_table(
+    id: Option<&str>,
+    caption: Option<&str>,
+    headers: &[Vec<Inline>],
+    rows: &[Vec<Vec<Inline>>],
+    out: &mut String,
+) {
+    let cols = headers.len().max(1);
+    let named = id.is_some() || caption.is_some();
+    let call = if named { "#figure(table" } else { "#table" };
+    out.push_str(&format!("{call}(columns: {cols},\n"));
+    for h in headers {
+        out.push_str("  [*");
+        emit_inlines(h, out);
+        out.push_str("*],\n");
+    }
+    for r in rows {
+        for c in r {
+            out.push_str("  [");
+            emit_inlines(c, out);
+            out.push_str("],\n");
+        }
+    }
+    out.push(')');
+    if named {
+        let words = caption.map(esc_typst).unwrap_or_default();
+        out.push_str(&format!(", caption: [{words}])"));
+    }
+    if let Some(id_str) = id {
+        out.push_str(&format!(" <tbl-{id_str}>"));
+    }
+    out.push('\n');
 }
 
 fn emit_inlines(inlines: &[Inline], out: &mut String) {
@@ -215,7 +271,6 @@ fn emit_inlines(inlines: &[Inline], out: &mut String) {
                 };
                 out.push_str(&format!("@{prefix}-{id}"));
             }
-            Inline::FootnoteRef { id, .. } => out.push_str(&format!("#footnote[{id}]")),
         }
     }
 }
