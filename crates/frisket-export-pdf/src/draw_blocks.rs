@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use frisket_model::ast::TableAlign;
-use frisket_model::layout::{FigureFrame, KitSpec, PlacedLine, PlacedRow};
+use frisket_model::layout::{FigureFrame, KitSpec, PlacedItem, PlacedLine, PlacedRow};
 use frisket_model::span::BoxRect;
 use pdf_writer::{Content, Name, Ref};
 
@@ -276,12 +276,54 @@ pub(crate) fn draw_figure_grid(
     }
 }
 
+/// Draw an item's marker: its number, or a mark that tells the levels of nesting apart.
+pub(crate) fn draw_marker(
+    content: &mut Content,
+    item: &PlacedItem,
+    (x, y): (f32, f32),
+    size: f32,
+    bullet: (f32, f32, f32),
+    muted: (f32, f32, f32),
+    enc: &FontEncoder<'_>,
+) {
+    if item.ordered {
+        draw_text(
+            content,
+            PdfFontSlot::HeadingBold,
+            size * 0.92,
+            x + 1.0,
+            y,
+            muted,
+            &enc.encode(PdfFontSlot::HeadingBold, &item.marker()),
+        );
+        return;
+    }
+    let r = size * 0.157;
+    let (cx, cy) = (x + 5.0, y + size * 0.34);
+    match item.depth {
+        0 => {
+            content.set_fill_rgb(bullet.0, bullet.1, bullet.2);
+            emit_rounded_rect_path(content, cx - r, cy - r, r * 2.0, r * 2.0, r);
+            content.fill_nonzero();
+        }
+        1 => {
+            content.set_stroke_rgb(bullet.0, bullet.1, bullet.2);
+            content.set_line_width(0.7);
+            emit_rounded_rect_path(content, cx - r, cy - r, r * 2.0, r * 2.0, r);
+            content.stroke();
+        }
+        _ => {
+            content.set_fill_rgb(bullet.0, bullet.1, bullet.2);
+            content.rect(cx - 2.0, cy - 0.4, 4.0, 0.8).fill_nonzero();
+        }
+    }
+}
+
 pub(crate) fn draw_list(
     content: &mut Content,
     x0: f32,
     top_y: f32,
-    ordered: bool,
-    items: &[Vec<PlacedLine>],
+    items: &[PlacedItem],
     kit: &KitSpec,
     enc: &FontEncoder<'_>,
 ) {
@@ -290,28 +332,11 @@ pub(crate) fn draw_list(
     let muted = hex_rgb(&kit.palette.muted_hex);
     let accent = hex_rgb(&kit.palette.accent_hex);
     let mut y = top_y - sz;
-    for (idx, lines) in items.iter().enumerate() {
-        if ordered {
-            let marker = format!("{}.", idx + 1);
-            draw_text(
-                content,
-                PdfFontSlot::HeadingBold,
-                sz * 0.92,
-                x0 + 1.0,
-                y,
-                muted,
-                &enc.encode(PdfFontSlot::HeadingBold, &marker),
-            );
-        } else {
-            let cx = x0 + 5.0;
-            let cy = y + sz * 0.34;
-            let r = 1.65_f32;
-            content.set_fill_rgb(accent.0, accent.1, accent.2);
-            emit_rounded_rect_path(content, cx - r, cy - r, r * 2.0, r * 2.0, r);
-            content.fill_nonzero();
-        }
-        for line in lines {
-            draw_placed_line(content, x0 + 16.0, y, sz, kit, line, enc);
+    for item in items {
+        let x = x0 + 16.0 * f32::from(item.depth);
+        draw_marker(content, item, (x, y), sz, accent, muted, enc);
+        for line in &item.lines {
+            draw_placed_line(content, x + 16.0, y, sz, kit, line, enc);
             y -= lead;
         }
         y -= 3.0;

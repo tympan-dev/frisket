@@ -1,7 +1,7 @@
 //! DrawingML primitive shape, rich text-box, table, and picture XML builders (`#28`).
 
 use frisket_model::ast::TableAlign;
-use frisket_model::layout::{KitSpec, PlacedLine, PlacedRow, RunStyle};
+use frisket_model::layout::{KitSpec, PlacedItem, PlacedLine, PlacedRow, RunStyle};
 
 use crate::xml::{hex6, sub_to_emu, xml_esc};
 
@@ -264,6 +264,9 @@ pub(crate) fn placed_lines_runs_xml(
 }
 
 /// Text box rendering styled heading paragraphs followed by rich inline body/bullet paragraphs.
+/// Indentation of one level of a nested list.
+const LIST_LEVEL_EMU: i64 = 228_600;
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn rich_lines_text_box(
     id: u32,
@@ -274,7 +277,7 @@ pub(crate) fn rich_lines_text_box(
     cy: i64,
     heading_paras: &[RichPara<'_>],
     paragraphs: &[Vec<PlacedLine>],
-    bullets: &[Vec<PlacedLine>],
+    bullets: &[PlacedItem],
     body_size_hundredths: i64,
     kit: &KitSpec,
 ) -> String {
@@ -310,14 +313,23 @@ pub(crate) fn rich_lines_text_box(
             "<a:p><a:pPr algn=\"l\"><a:spcAft><a:spcPts val=\"450\"/></a:spcAft></a:pPr>{runs}</a:p>"
         ));
     }
-    for group in bullets {
-        if group.is_empty() {
+    for item in bullets {
+        if item.lines.is_empty() {
             continue;
         }
-        let runs = placed_lines_runs_xml(group, &kit.fonts.body, body_size_hundredths, false, kit);
+        let runs = placed_lines_runs_xml(
+            &item.lines,
+            &kit.fonts.body,
+            body_size_hundredths,
+            false,
+            kit,
+        );
+        let level = item.depth;
+        let margin = i64::from(level) * LIST_LEVEL_EMU;
+        let marker = item.marker();
         paras.push_str(&format!(
-            "<a:p><a:pPr algn=\"l\"><a:spcAft><a:spcPts val=\"450\"/></a:spcAft></a:pPr>\
-<a:r><a:rPr lang=\"en-US\" sz=\"{body_size_hundredths}\"><a:solidFill><a:srgbClr val=\"{ink}\"/></a:solidFill><a:latin typeface=\"{body_font}\"/></a:rPr><a:t>• </a:t></a:r>{runs}</a:p>"
+            "<a:p><a:pPr marL=\"{margin}\" lvl=\"{level}\" algn=\"l\"><a:spcAft><a:spcPts val=\"450\"/></a:spcAft></a:pPr>\
+<a:r><a:rPr lang=\"en-US\" sz=\"{body_size_hundredths}\"><a:solidFill><a:srgbClr val=\"{ink}\"/></a:solidFill><a:latin typeface=\"{body_font}\"/></a:rPr><a:t>{marker} </a:t></a:r>{runs}</a:p>"
         ));
     }
     if paras.is_empty() {

@@ -18,7 +18,9 @@ use std::collections::BTreeMap;
 use frisket_model::layout::{AssetMap, PlacedDoc, PlacedKind};
 use frisket_model::sha256::sha256_hex;
 
-use crate::blocks::{ends_with_table, push_table_separator, render_block_docx, starts_with_table};
+use crate::blocks::{
+    Ids, ends_with_table, push_table_separator, render_block_docx, starts_with_table,
+};
 use crate::pkg_xml::{
     content_types_xml, document_rels_xml, numbering_xml, root_rels_xml, styles_xml, sub_to_twip,
 };
@@ -68,12 +70,24 @@ pub fn render_docx(doc: &PlacedDoc, assets: &AssetMap) -> Vec<u8> {
         document_rels_xml(&image_rels).into_bytes(),
     );
     zip.add_deflated("word/styles.xml", styles_xml(&doc.kit).into_bytes());
-    zip.add_deflated("word/numbering.xml", numbering_xml(&doc.kit).into_bytes());
+    zip.add_deflated(
+        "word/numbering.xml",
+        numbering_xml(&doc.kit, numbered_lists(doc)).into_bytes(),
+    );
     zip.add_deflated("word/document.xml", document_xml.into_bytes());
     for (file, bytes) in media_bytes {
         zip.add_stored(format!("word/media/{file}"), bytes);
     }
     zip.finish()
+}
+
+/// How many numbered lists the document holds, nested ones counted.
+fn numbered_lists(doc: &PlacedDoc) -> u32 {
+    let starts = doc.blocks.iter().map(|block| match &block.kind {
+        PlacedKind::List { items, .. } => items.iter().filter(|i| i.number == 1).count(),
+        _ => 0,
+    });
+    u32::try_from(starts.sum::<usize>()).unwrap_or(u32::MAX)
 }
 
 fn build_document_xml(doc: &PlacedDoc, image_rids: &BTreeMap<String, (String, String)>) -> String {
@@ -90,19 +104,13 @@ fn build_document_xml(doc: &PlacedDoc, image_rids: &BTreeMap<String, (String, St
     );
 
     let mut prev_ended_with_table = false;
-    let mut next_docpr_id = 1u32;
+    let mut ids = Ids { docpr: 1, num: 2 };
     for (idx, block) in doc.blocks.iter().enumerate() {
         let starts_tbl = starts_with_table(&block.kind);
         if (idx == 0 && starts_tbl) || (prev_ended_with_table && starts_tbl) {
             push_table_separator(&mut out);
         }
-        render_block_docx(
-            &block.kind,
-            &doc.kit,
-            image_rids,
-            &mut next_docpr_id,
-            &mut out,
-        );
+        render_block_docx(&block.kind, &doc.kit, image_rids, &mut ids, &mut out);
         prev_ended_with_table = ends_with_table(&block.kind);
     }
 

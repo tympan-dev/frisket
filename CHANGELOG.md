@@ -19,6 +19,12 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
   lines on the page and carries at least two over, where it moved to the next page whole. A paragraph
   longer than a page runs over pages where it was an error. HTML, DOCX and Docs output keep it as one
   paragraph.
+- **Nested lists nest (`#49`):** A second-level item was set as a paragraph beginning with a hyphen. An item
+  indented by two spaces or more under another now nests in PDF, HTML, DOCX and PPTX, numbered or
+  bulleted, and an indented line without a marker goes on with the item above it. Numbered lists on
+  slides are numbered, and each numbered list in DOCX starts at 1. In a Google Docs patch the nesting
+  is not yet carried.
+
 
 
 ## [1.2.1]

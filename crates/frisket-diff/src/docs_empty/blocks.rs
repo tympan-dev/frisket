@@ -54,7 +54,7 @@ pub(super) fn lower_block(
         }
         PlacedKind::List { ordered, items } => {
             for item in items {
-                let (text, runs) = flatten_lines_with_runs(item, kit);
+                let (text, runs) = flatten_lines_with_runs(&item.lines, kit);
                 let mut p = normal_para_style(kit);
                 p.space_below_pt_x10 = 35;
                 elements.push(EmittedElement::Para {

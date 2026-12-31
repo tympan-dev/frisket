@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use frisket_model::ast::{
-    AttrValue, Block, BlockKind, ContainerKind, Inline, LeafKind, TableAlign,
+    AttrValue, Block, BlockKind, ContainerKind, Inline, LeafKind, ListItem, TableAlign,
 };
 use frisket_model::diag::Diagnostic;
 
@@ -263,55 +263,89 @@ fn is_pipe_align_row(line: &str) -> bool {
         })
 }
 
-pub(crate) fn parse_bullet_list(
-    lines: &[LineRec<'_>],
-    pos: &mut usize,
-    diags: &mut Vec<Diagnostic>,
-) -> Block {
-    let start_byte = lines[*pos].start;
-    let mut end_byte = lines[*pos].end;
-    let mut items = Vec::new();
-    while *pos < lines.len()
-        && let Some(item_text) = lines[*pos].text.strip_prefix("- ")
-    {
-        items.push(parse_inlines(item_text, lines[*pos].start + 2, diags));
-        end_byte = lines[*pos].end;
-        *pos += 1;
-    }
-    Block {
-        span: span_from(start_byte, end_byte),
-        kind: BlockKind::List {
-            ordered: false,
-            items,
-        },
-    }
+/// Deepest nesting level; a marker indented further stays at this depth.
+const MAX_LIST_DEPTH: usize = 8;
+
+/// An item as read: where its marker stands and its text with continuation lines joined.
+struct RawItem {
+    depth: u8,
+    ordered: bool,
+    text: String,
+    offset: usize,
 }
 
-pub(crate) fn parse_ordered_list(
+/// The marker of a list line: how far it is indented, whether it numbers, and where its text starts.
+fn list_marker(line: &str) -> Option<(usize, bool, usize)> {
+    let rest = line.trim_start_matches(' ');
+    let indent = line.len() - rest.len();
+    if rest.starts_with("- ") {
+        return Some((indent, false, indent + 2));
+    }
+    ordered_prefix_len(rest).map(|len| (indent, true, indent + len))
+}
+
+/// Whether an indented line goes on with the text of the item above it.
+fn continues_item(line: &str) -> bool {
+    let rest = line.trim_start_matches(' ');
+    line.len() - rest.len() >= 2
+        && !rest.is_empty()
+        && !starts_block(rest)
+        && !starts_with_raw_html(rest)
+}
+
+/// A list and the lists indented under its items. `ordered` is the kind of the outermost items; a
+/// marker of the other kind at the margin begins another list.
+pub(crate) fn parse_list(
     lines: &[LineRec<'_>],
     pos: &mut usize,
+    ordered: bool,
     diags: &mut Vec<Diagnostic>,
 ) -> Block {
     let start_byte = lines[*pos].start;
     let mut end_byte = lines[*pos].end;
-    let mut items = Vec::new();
-    while *pos < lines.len()
-        && let Some(plen) = ordered_prefix_len(lines[*pos].text)
-    {
-        items.push(parse_inlines(
-            &lines[*pos].text[plen..],
-            lines[*pos].start + plen,
-            diags,
-        ));
-        end_byte = lines[*pos].end;
+    let mut raw: Vec<RawItem> = Vec::new();
+    // The indentation of each open list.
+    let mut indents = vec![0usize];
+    while let Some(line) = lines.get(*pos) {
+        match list_marker(line.text) {
+            Some((0, kind, _)) if kind != ordered => break,
+            Some((indent, kind, text_at)) => {
+                while indents.len() > 1 && indents.last().is_some_and(|&open| indent < open) {
+                    indents.pop();
+                }
+                let nests = indents.last().is_some_and(|&open| indent >= open + 2);
+                if nests && !raw.is_empty() && indents.len() <= MAX_LIST_DEPTH {
+                    indents.push(indent);
+                }
+                raw.push(RawItem {
+                    depth: u8::try_from(indents.len() - 1).unwrap_or(u8::MAX),
+                    ordered: kind,
+                    text: line.text[text_at..].to_owned(),
+                    offset: line.start + text_at,
+                });
+            }
+            None => {
+                let Some(item) = raw.last_mut().filter(|_| continues_item(line.text)) else {
+                    break;
+                };
+                item.text.push(' ');
+                item.text.push_str(line.text.trim_start_matches(' '));
+            }
+        }
+        end_byte = line.end;
         *pos += 1;
     }
+    let items = raw
+        .into_iter()
+        .map(|item| ListItem {
+            depth: item.depth,
+            ordered: item.ordered,
+            inlines: parse_inlines(&item.text, item.offset, diags),
+        })
+        .collect();
     Block {
         span: span_from(start_byte, end_byte),
-        kind: BlockKind::List {
-            ordered: true,
-            items,
-        },
+        kind: BlockKind::List { ordered, items },
     }
 }
 

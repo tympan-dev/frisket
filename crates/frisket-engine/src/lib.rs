@@ -198,7 +198,7 @@ fn check_block_roles(src: &str, block: &Block, kit: &KitSpec, diags: &mut Vec<Di
         }
         BlockKind::List { items, .. } => {
             for item in items {
-                check_inline_roles(src, item, kit, block.span, diags);
+                check_inline_roles(src, &item.inlines, kit, block.span, diags);
             }
         }
         _ => {}

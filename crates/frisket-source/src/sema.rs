@@ -185,7 +185,7 @@ fn check_refs_in_blocks(
             }
             BlockKind::List { items, .. } => {
                 for item in items {
-                    check_refs_in_inlines(item, declared, diags);
+                    check_refs_in_inlines(&item.inlines, declared, diags);
                 }
             }
             _ => {}

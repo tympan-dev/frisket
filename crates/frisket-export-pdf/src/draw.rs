@@ -213,9 +213,7 @@ pub(crate) fn draw_block(
                 drawings,
             );
         }
-        PlacedKind::List { ordered, items } => {
-            draw_list(content, x0, top_y, *ordered, items, kit, enc)
-        }
+        PlacedKind::List { items, .. } => draw_list(content, x0, top_y, items, kit, enc),
         PlacedKind::Divider => {
             let r = hex_rgb(&kit.palette.rule_hex);
             content.set_stroke_rgb(r.0, r.1, r.2);

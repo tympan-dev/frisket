@@ -203,7 +203,8 @@ fn block_fingerprint(block: &PlacedBlock) -> String {
         PlacedKind::List { ordered, items } => {
             let mut s = format!("L:{ordered}|");
             for item in items {
-                for l in item {
+                s.push_str(&format!("{}{} ", item.depth, item.marker()));
+                for l in &item.lines {
                     s.push_str(&l.text);
                 }
                 s.push(';');

@@ -170,6 +170,29 @@ pub struct PlacedSubFigure {
     pub frame: FigureFrame,
 }
 
+/// A list item as it is set: its place in the nesting, its number and its lines.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct PlacedItem {
+    pub depth: u8,
+    pub ordered: bool,
+    /// The item's number within its own list, from `1`; `0` for a bulleted item.
+    pub number: u32,
+    pub lines: Vec<PlacedLine>,
+}
+
+impl PlacedItem {
+    /// The marker of the item in outputs that write it as text.
+    #[must_use]
+    pub fn marker(&self) -> String {
+        match (self.ordered, self.depth) {
+            (true, _) => format!("{}.", self.number),
+            (false, 0) => "\u{2022}".to_owned(),
+            (false, 1) => "\u{25E6}".to_owned(),
+            (false, _) => "\u{2013}".to_owned(),
+        }
+    }
+}
+
 /// Kind of placed block on a page.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -228,7 +251,7 @@ pub enum PlacedKind {
     },
     List {
         ordered: bool,
-        items: Vec<Vec<PlacedLine>>,
+        items: Vec<PlacedItem>,
     },
     Divider,
 }

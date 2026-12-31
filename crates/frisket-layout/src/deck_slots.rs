@@ -6,12 +6,13 @@ use frisket_kernel::typeset::Rect;
 use frisket_model::ast::{AttrValue, Block, BlockKind, ContainerKind, LeafKind};
 use frisket_model::deck::{PlacedSlideElement, SlideElementKind};
 use frisket_model::diag::{Diagnostic, Severity};
-use frisket_model::layout::{AssetMap, FigureFrame, KitSpec, PlacedLine};
+use frisket_model::layout::{AssetMap, FigureFrame, KitSpec, PlacedItem, PlacedLine};
 use frisket_model::span::{BoxRect, Span};
 
 use crate::assets::{inspect_png, place_png_in_slot};
 use crate::blocks::prose;
 use crate::knuth_plass::break_paragraph;
+use crate::list::{Indent, set_items};
 use crate::measure::Measurer;
 use crate::microtype::typeset_prose;
 use crate::refs::{RefLabels, inlines_to_runs};
@@ -360,7 +361,7 @@ pub(crate) fn measure_slot_text(
     kit: &KitSpec,
     refs: &RefLabels,
     measurer: &Measurer<'_>,
-) -> (Vec<Vec<PlacedLine>>, Vec<Vec<PlacedLine>>, i32) {
+) -> (Vec<Vec<PlacedLine>>, Vec<PlacedItem>, i32) {
     let leading = size_sub.saturating_mul(14) / 10;
     let mut paras = Vec::new();
     let mut bullets = Vec::new();
@@ -376,15 +377,19 @@ pub(crate) fn measure_slot_text(
                 paras.push(lines);
             }
             BlockKind::List { items, .. } => {
-                let item_w = measure.saturating_sub(pt_to_sub(14)).max(pt_to_sub(60));
-                for item in items {
-                    let runs = inlines_to_runs(item, refs);
-                    let (lines, _) = break_paragraph(&runs, item_w, prose(size_sub, kit, measurer));
+                let indent = Indent {
+                    marker: pt_to_sub(14),
+                    level: pt_to_sub(14),
+                };
+                let measure = measure.max(pt_to_sub(74));
+                let set = prose(size_sub, kit, measurer);
+                let (placed, _) = set_items(items, measure, indent, refs, set);
+                for item in &placed {
                     h = h.saturating_add(
-                        leading.saturating_mul(lines.len().max(1) as i32) + pt_to_sub(4),
+                        leading.saturating_mul(item.lines.len().max(1) as i32) + pt_to_sub(4),
                     );
-                    bullets.push(lines);
                 }
+                bullets.extend(placed);
             }
             _ => {}
         }

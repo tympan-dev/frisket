@@ -11,6 +11,7 @@ mod deck_cards;
 mod deck_slots;
 mod flow;
 pub mod knuth_plass;
+mod list;
 pub mod measure;
 pub mod microtype;
 mod refs;

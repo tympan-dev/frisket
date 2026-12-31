@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use frisket_kernel::SUB_PER_PT;
 use frisket_model::ast::TableAlign;
-use frisket_model::layout::{AssetMap, KitSpec, PlacedKind, PlacedLine, PlacedRow};
+use frisket_model::layout::{AssetMap, KitSpec, PlacedItem, PlacedKind, PlacedLine, PlacedRow};
 
 use crate::base64::{render_figure_grid_html, render_figure_html};
 use crate::gdocs_runs::{
@@ -84,7 +84,7 @@ pub(crate) fn render_block_html(
             items,
             ..
         } => render_figure_grid_html(number, caption, items, kit, assets, out),
-        PlacedKind::List { ordered, items } => render_list_html(*ordered, items, kit, out),
+        PlacedKind::List { items, .. } => render_list_html(items, kit, out),
         PlacedKind::Divider => {
             out.push_str(&format!(
                 "<hr style=\"border:0;border-top:0.75pt solid {};margin:14pt 0;\">",
@@ -368,20 +368,55 @@ fn render_table_html(col_widths_sub: &[i32], rows: &[PlacedRow], kit: &KitSpec, 
     out.push_str("</table>");
 }
 
-fn render_list_html(ordered: bool, items: &[Vec<PlacedLine>], kit: &KitSpec, out: &mut String) {
+/// Write items as lists nested by depth. `open` writes a list's start tag after its name, `item` an
+/// item's start tag and content.
+pub(crate) fn render_nested(
+    items: &[PlacedItem],
+    out: &mut String,
+    open: &str,
+    mut item_html: impl FnMut(&PlacedItem, &mut String),
+) {
+    let mut tags: Vec<&str> = Vec::new();
+    for item in items {
+        let depth = usize::from(item.depth);
+        let tag = if item.ordered { "ol" } else { "ul" };
+        while tags.len() > depth + 1 {
+            close_list(&mut tags, out);
+        }
+        if tags.len() == depth + 1 {
+            if tags.last() == Some(&tag) {
+                out.push_str("</li>");
+            } else {
+                close_list(&mut tags, out);
+            }
+        }
+        if tags.len() <= depth {
+            out.push_str(&format!("<{tag}{open}>"));
+            tags.push(tag);
+        }
+        item_html(item, out);
+    }
+    while !tags.is_empty() {
+        close_list(&mut tags, out);
+    }
+}
+
+fn close_list(tags: &mut Vec<&str>, out: &mut String) {
+    if let Some(tag) = tags.pop() {
+        out.push_str(&format!("</li></{tag}>"));
+    }
+}
+
+fn render_list_html(items: &[PlacedItem], kit: &KitSpec, out: &mut String) {
     let bf = body_font(kit);
     let sz = body_size_str(kit);
-    let tag = if ordered { "ol" } else { "ul" };
-    out.push_str(&format!(
-        "<{tag} style=\"margin-top:0pt;margin-bottom:8pt;padding-left:20pt;\">"
-    ));
-    for item in items {
+    let open = " style=\"margin-top:0pt;margin-bottom:8pt;padding-left:20pt;\"";
+    render_nested(items, out, open, |item, out| {
         out.push_str(&format!(
             "<li dir=\"ltr\" style=\"font-family:{bf};font-size:{sz};color:{};line-height:1.5;margin-bottom:3pt;\"><p dir=\"ltr\" style=\"margin-top:0pt;margin-bottom:3pt;line-height:1.5;\">",
             kit.palette.ink_hex
         ));
-        render_lines_html(item, &sz, false, kit, out);
-        out.push_str("</p></li>");
-    }
-    out.push_str(&format!("</{tag}>"));
+        render_lines_html(&item.lines, &sz, false, kit, out);
+        out.push_str("</p>");
+    });
 }

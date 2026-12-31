@@ -87,7 +87,7 @@ fn every_inline_kind_is_drawn_at_its_measured_width() {
         for block in &placed.expect("placed").blocks {
             let lines: Vec<&PlacedLine> = match &block.kind {
                 PlacedKind::Paragraph { lines } => lines.iter().collect(),
-                PlacedKind::List { items, .. } => items.iter().flatten().collect(),
+                PlacedKind::List { items, .. } => items.iter().flat_map(|i| &i.lines).collect(),
                 PlacedKind::Callout { paragraphs, .. } => paragraphs.iter().flatten().collect(),
                 PlacedKind::Table { rows, .. } => cell_lines(rows).collect(),
                 _ => Vec::new(),
@@ -123,7 +123,11 @@ fn slide_text_is_drawn_at_its_measured_width() {
             ..
         } = &element.kind
         {
-            for line in paragraphs.iter().chain(bullets).flatten() {
+            for line in paragraphs
+                .iter()
+                .flatten()
+                .chain(bullets.iter().flat_map(|i| &i.lines))
+            {
                 assert_line(line, &draws, &mut next);
                 checked += 1;
             }

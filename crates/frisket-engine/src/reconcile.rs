@@ -233,7 +233,8 @@ fn placed_doc_plain_text(doc: &PlacedDoc) -> String {
             PlacedKind::List { items, .. } => {
                 for item in items {
                     lines.push(
-                        item.iter()
+                        item.lines
+                            .iter()
                             .map(|l| l.text.as_str())
                             .collect::<Vec<_>>()
                             .join(" "),

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use frisket_kernel::typeset::{Rect, line_fits_measure};
 use frisket_kernel::{SUB_PER_PT, pt_to_sub};
-use frisket_model::ast::{AttrValue, Block, BlockKind, ContainerKind, Inline, LeafKind};
+use frisket_model::ast::{AttrValue, Block, BlockKind, ContainerKind, Inline, LeafKind, ListItem};
 use frisket_model::diag::{Diagnostic, Severity};
 use frisket_model::layout::{AssetMap, KitSpec, PlacedKind};
 use frisket_model::span::Span;
@@ -12,6 +12,7 @@ use frisket_model::span::Span;
 use crate::assets::{layout_figure_block, layout_figure_grid};
 use crate::balanced::break_balanced;
 use crate::knuth_plass::{Family, Setting, break_paragraph};
+use crate::list::{Indent, set_items};
 use crate::measure::{FaceKind, Measurer};
 use crate::microtype::typeset_prose;
 use crate::refs::{
@@ -195,9 +196,15 @@ pub(crate) fn measure_block(
                 },
             }
         }
-        BlockKind::List { ordered, items } => {
-            measure_list(*ordered, items, measure, kit, refs, measurer)
-        }
+        BlockKind::List { ordered, items } => measure_list(
+            *ordered,
+            items,
+            measure,
+            refs,
+            prose(kit.scale.body_size_sub, kit, measurer),
+            block.span,
+            diags,
+        ),
     }
 }
 
@@ -228,13 +235,7 @@ fn measure_paragraph(
     let set = prose(kit.scale.body_size_sub, kit, measurer);
     let (mut lines, all_fit) = break_paragraph(&runs, measure, set);
     if !all_fit {
-        diags.push(Diagnostic {
-            code: "L001".to_owned(),
-            severity: Severity::Error,
-            message: "overfull paragraph line exceeds printable measure".to_owned(),
-            span: Some(span),
-            fixes: Vec::new(),
-        });
+        diags.push(overfull("paragraph", span));
     }
     let total_lines = lines.len() as u32;
     for (li, line) in lines.iter_mut().enumerate() {
@@ -353,32 +354,44 @@ fn measure_callout(
 
 fn measure_list(
     ordered: bool,
-    items: &[Vec<Inline>],
+    items: &[ListItem],
     measure: i32,
-    kit: &KitSpec,
     refs: &RefLabels,
-    measurer: &Measurer<'_>,
+    set: Setting<'_>,
+    span: Span,
+    diags: &mut Vec<Diagnostic>,
 ) -> MeasuredBlock {
-    let item_measure = measure.saturating_sub(pt_to_sub(16));
-    let mut placed_items = Vec::new();
-    let mut total_h = 0i32;
-    for item in items {
-        let runs = inlines_to_runs(item, refs);
-        let set = prose(kit.scale.body_size_sub, kit, measurer);
-        let (lines, _) = break_paragraph(&runs, item_measure, set);
-        total_h = total_h
-            .saturating_add((lines.len().max(1) as i32) * kit.scale.body_leading_sub)
-            .saturating_add(pt_to_sub(3));
-        placed_items.push(lines);
+    let indent = Indent {
+        marker: pt_to_sub(16),
+        level: pt_to_sub(16),
+    };
+    let (placed_items, all_fit) = set_items(items, measure, indent, refs, set);
+    if !all_fit {
+        diags.push(overfull("list item", span));
     }
+    let total_h = placed_items.iter().fold(0i32, |total, item| {
+        total
+            .saturating_add((item.lines.len().max(1) as i32) * set.kit.scale.body_leading_sub)
+            .saturating_add(pt_to_sub(3))
+    });
     MeasuredBlock {
         space_before: pt_to_sub(2),
-        space_after: kit.scale.para_gap_sub,
+        space_after: set.kit.scale.para_gap_sub,
         keep_with_next: false,
         height: total_h,
         kind: PlacedKind::List {
             ordered,
             items: placed_items,
         },
+    }
+}
+
+fn overfull(what: &str, span: Span) -> Diagnostic {
+    Diagnostic {
+        code: "L001".to_owned(),
+        severity: Severity::Error,
+        message: format!("overfull {what} line exceeds printable measure"),
+        span: Some(span),
+        fixes: Vec::new(),
     }
 }

@@ -104,7 +104,7 @@ pub(crate) fn collect_target_paragraphs(doc: &PlacedDoc, kit: &KitSpec) -> Vec<T
             }
             PlacedKind::List { items, .. } => {
                 for item in items {
-                    let (txt, _) = flatten_lines_with_runs(item, kit);
+                    let (txt, _) = flatten_lines_with_runs(&item.lines, kit);
                     out.push(TargetPara {
                         named_style: "NORMAL_TEXT",
                         text: txt,

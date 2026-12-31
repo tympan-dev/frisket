@@ -141,9 +141,20 @@ pub enum BlockKind {
         rows: Vec<Vec<Vec<Inline>>>,
     },
     List {
+        /// Whether the outermost items are numbered.
         ordered: bool,
-        items: Vec<Vec<Inline>>,
+        items: Vec<ListItem>,
     },
+}
+
+/// One item of a list, in source order; a nested list is the items of greater depth that follow.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct ListItem {
+    /// `0` at the margin; at most one more than the item before it.
+    pub depth: u8,
+    /// Whether this item is numbered.
+    pub ordered: bool,
+    pub inlines: Vec<Inline>,
 }
 
 /// Typed reference namespace (`@ns:id`).
