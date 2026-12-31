@@ -166,3 +166,31 @@ fn every_error_has_a_place() {
         }
     }
 }
+
+/// `#64`: a key that this kind of source would not draw is refused with what to write instead.
+#[test]
+fn a_frontmatter_key_without_effect_is_refused() {
+    let cases = [
+        ("theme = \"dark\"", "white paper"),
+        ("slide_size = \"widescreen\"", "`page` instead"),
+        ("columns = 3", "1 or 2"),
+        ("subtitle = \"S\"", "under a title"),
+        ("kind = \"deck\"\npage = \"a4\"", "`slide_size`"),
+        ("kind = \"deck\"\ncolumns = 2", "split"),
+        ("kind = \"deck\"\nnumbering = true", "numbered"),
+        ("kind = \"deck\"\n[meta]\nauthor = \"A\"", "kicker"),
+    ];
+    for (lines, advice) in cases {
+        let src = format!("+++\n{lines}\n+++\n");
+        let (_, report) = outcome(&src, &assets());
+        let finding = report
+            .diagnostics
+            .iter()
+            .find(|d| d.code == "S015")
+            .unwrap_or_else(|| panic!("{lines}: {:#?}", report.diagnostics));
+        assert!(finding.message.contains(advice), "{lines}: {}", finding.message);
+        assert!(finding.span.is_some_and(|s| s.lo >= 4), "{lines}");
+    }
+    let (_, light) = check_source("+++\ntheme = \"light\"\n+++\n\nText.\n");
+    assert!(light.ok, "{:#?}", light.diagnostics);
+}

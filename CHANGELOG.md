@@ -11,6 +11,10 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
   heading, and text after `$$` were accepted and dropped. They are refused (`S015`, `S016`, `S007`),
   with the nearest accepted name. Every error has a place, and the text report prints it as
   `file:line:column`, with its fixes.
+- **A dark theme on a document is refused (`#64`):** `theme = "dark"` was accepted and the page came
+  out white. It is now an error that says what to write instead, as are the other frontmatter keys a
+  document or a deck does not draw: `slide_size`, a `subtitle` without a `title` and `columns` above
+  2 on a document; `page`, `columns`, `numbering` and `[meta]` on a deck.
 
 ### Changed
 

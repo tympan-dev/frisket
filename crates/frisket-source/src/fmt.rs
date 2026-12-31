@@ -34,7 +34,10 @@ fn fmt_frontmatter(fm: &frisket_model::ast::Frontmatter, out: &mut String) {
         PageSize::Wide => "wide",
         PageSize::Pageless => "pageless",
     };
-    out.push_str(&format!("page = \"{page}\"\n"));
+    // A deck takes its size from `slide_size`; the parser refuses `page` there.
+    if fm.kind.as_deref() != Some("deck") {
+        out.push_str(&format!("page = \"{page}\"\n"));
+    }
     if let Some(kind) = &fm.kind {
         out.push_str(&format!("kind = {}\n", quote_str(kind)));
     }

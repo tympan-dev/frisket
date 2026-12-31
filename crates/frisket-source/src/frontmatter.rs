@@ -74,11 +74,84 @@ pub(crate) fn parse_frontmatter(
         return Some(default_fm);
     }
     match toml::from_str::<RawFrontmatter>(toml_text) {
-        Ok(raw) => Some(raw.into_frontmatter()),
+        Ok(raw) => {
+            let frontmatter = raw.into_frontmatter();
+            check_effect(&frontmatter, body, diags);
+            Some(frontmatter)
+        }
         Err(e) => {
             diags.push(toml_error(&e, body_start, lines[start_line]));
             Some(default_fm)
         }
+    }
+}
+
+/// Refuse a key that this kind of source would read and not draw, saying what to write instead.
+fn check_effect(fm: &Frontmatter, body: &[LineRec<'_>], diags: &mut Vec<Diagnostic>) {
+    let deck = fm.kind.as_deref() == Some("deck");
+    let dead: &[(&str, bool, &str)] = &[
+        (
+            "theme",
+            !deck && fm.theme.as_deref().is_some_and(|t| t != "light"),
+            "a document is drawn on white paper; remove `theme`, or write `kind = \"deck\"` for slides with a dark theme",
+        ),
+        (
+            "slide_size",
+            !deck && fm.slide_size.is_some(),
+            "a document takes its paper from `page`; write `page` instead, or `kind = \"deck\"`",
+        ),
+        (
+            "subtitle",
+            !deck && fm.subtitle.is_some() && fm.title.is_none(),
+            "a subtitle stands under a title; add `title`, or write it as the first paragraph",
+        ),
+        (
+            "page",
+            deck && body.iter().any(|l| l.text.starts_with("page")),
+            "a slide takes its size from `slide_size`; remove `page`",
+        ),
+        (
+            "columns",
+            deck && fm.columns.is_some(),
+            "slides have no text columns; use `template = split`",
+        ),
+        (
+            "numbering",
+            deck && fm.numbering.is_some(),
+            "slides have no numbered sections; remove `numbering`",
+        ),
+        (
+            "meta",
+            deck && !fm.meta.is_empty(),
+            "slides draw no `[meta]`; put it in a `title` slide's `kicker`",
+        ),
+        (
+            "columns",
+            !deck && fm.columns.is_some_and(|c| !(1..=2).contains(&c)),
+            "`columns` is 1 or 2",
+        ),
+    ];
+    for &(name, is_dead, why) in dead {
+        if !is_dead {
+            continue;
+        }
+        let Some(span) = key_span(body, name) else {
+            continue;
+        };
+        let line = body
+            .iter()
+            .find(|l| l.start <= span.lo as usize && (span.lo as usize) < l.end);
+        let fixes = line
+            .filter(|l| !l.text.starts_with('['))
+            .map(|l| {
+                vec![Fix {
+                    description: format!("remove the `{name}` line"),
+                    span: line_span(*l),
+                    replacement: String::new(),
+                }]
+            })
+            .unwrap_or_default();
+        diags.push(err("S015", why, Some(span), fixes));
     }
 }
 
