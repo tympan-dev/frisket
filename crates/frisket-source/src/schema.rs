@@ -58,8 +58,6 @@ const FIGURE_KEYS: &[Key] = &[
     key("caption", ValueType::Text),
     key("scale", ValueType::Int { min: 1, max: 4 }),
     key("frame", ValueType::Word(&["none", "hairline", "mat"])),
-    key("scene_width", ValueType::Int { min: 1, max: 2000 }),
-    key("scene_height", ValueType::Int { min: 40, max: 1200 }),
 ];
 const SLIDE_KEYS: &[Key] = &[
     key("template", ValueType::Name),
@@ -118,7 +116,6 @@ pub(crate) fn check_attrs(
     };
     let id = check_id(place, raw.id, diags);
     let mut span_key: Option<String> = None;
-    let mut height_at: Option<Span> = None;
     for pair in raw.pairs {
         let Some(known) = place.keys.iter().find(|k| k.name == pair.key) else {
             diags.push(unknown_key(place, &pair));
@@ -149,20 +146,7 @@ pub(crate) fn check_attrs(
             continue;
         }
         span_key = Some(pair.key.clone());
-        if pair.key == "scene_height" {
-            height_at = Some(pair.key_span);
-        }
         attrs.insert(pair.key, pair.value);
-    }
-    if let Some(span) = height_at
-        && !attrs.contains_key("scene_width")
-    {
-        diags.push(err(
-            "S015",
-            "`scene_height` sizes a placeholder only together with `scene_width`",
-            Some(span),
-            Vec::new(),
-        ));
     }
     (id, attrs)
 }

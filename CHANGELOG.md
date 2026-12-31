@@ -21,6 +21,9 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ### Fixed
 
+- **A missing figure is an error (`#73`):** A `src` that was not there, no `src` at all, or a PNG that
+  cannot be read drew an empty box and the run was `ok`. Each is refused (`F005`) at its place.
+  `scene_width` and `scene_height`, which only sized such a box, are gone.
 - **A heading goes over the page with its block:** A heading before a table or figure that did not fit
   stayed at the page's end and the run failed (`L004`). It now moves to the next page with the block.
 - **No table edit is lost in a Docs patch (`#72`):** Where a live cell holds several paragraphs, an

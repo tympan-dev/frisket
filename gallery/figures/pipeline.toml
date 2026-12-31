@@ -1,0 +1,36 @@
+[figure]
+areas = "api log workers ledger"
+
+[box.api]
+label = "Order API"
+color = "blue"
+
+[box.log]
+label = "Write-ahead log"
+note = "wal.orders.v2"
+color = "iris"
+
+[box.workers]
+label = "Settlement workers"
+note = "leased batches"
+color = "jade"
+
+[box.ledger]
+label = "Ledger"
+color = "orange"
+shape = "cylinder"
+
+[[edge]]
+from = "api"
+to = "log"
+label = "append"
+
+[[edge]]
+from = "log"
+to = "workers"
+label = "lease"
+
+[[edge]]
+from = "workers"
+to = "ledger"
+label = "settle"

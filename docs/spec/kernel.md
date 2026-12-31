@@ -28,7 +28,7 @@ the function and acts on the answer, which is the last column and is not proved.
 | `widow_orphan_ok` | two line counts reach two minimums | where a paragraph is split between columns and pages: two lines stay and two follow |
 | `line_fits_measure` | `0 <= width <= measure` | body paragraphs and list items (`L001`) and code lines (`L007`); not callouts, table cells or slide text |
 | `dpi_ok`, `figure_no_upscale_ok`, `figure_aspect_ok`, `figure_slot_fit_ok` | resolution, scale, aspect and slot arithmetic | raster figures (`F002`, `F003`) |
-| `figure_parity_ok` | `placed = scene * 38,100` | only the room held by `scene_width` |
+| `figure_parity_ok` | `placed = scene * 38,100` | not asked |
 | `figure_grid_fit_ok` | 2 to 4 cells and their gutters fit the measure | figure grids |
 | `ooxml_emu_exact_ok`, `ooxml_twip_ok` | a sub-unit value matches an EMU or twip value | not asked |
 | `slide_slot_fits` | a width and height fit a rectangle | slide text, tables and cards (`L010`) |

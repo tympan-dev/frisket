@@ -270,15 +270,7 @@ fn layout_single_slide(
             );
         }
         SlideTemplate::Figure => {
-            place_figure_slide(
-                &id,
-                &body_blocks,
-                body_area,
-                assets,
-                span,
-                &mut elements,
-                diags,
-            );
+            place_figure_slide(&id, &body_blocks, body_area, assets, &mut elements, diags);
         }
         SlideTemplate::Split => {
             place_split_slide(

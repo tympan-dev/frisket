@@ -1,8 +1,7 @@
 //! Raster PNG asset inspection: dimensions, perimeter-luminance hairline detection, and DPI check.
 
 use frisket_kernel::typeset::{
-    Rect, dpi_ok, figure_aspect_ok, figure_grid_fit_ok, figure_no_upscale_ok, figure_parity_ok,
-    figure_slot_fit_ok,
+    Rect, dpi_ok, figure_aspect_ok, figure_grid_fit_ok, figure_no_upscale_ok, figure_slot_fit_ok,
 };
 use frisket_kernel::{SUB_PER_SCENE, pt_to_sub};
 use frisket_model::ast::{AttrValue, Block, BlockKind, LeafKind};
@@ -272,6 +271,7 @@ pub(crate) fn layout_figure_grid(
             _ if assets.tympan_sources.contains_key(&src) => 3,
             _ => 2,
         };
+        require_file(&src, assets, *fspan, diags);
         let req_frame = match fattrs.get("frame") {
             Some(AttrValue::Str(s) | AttrValue::Ident(s)) => Some(s.as_str()),
             _ => None,
@@ -332,7 +332,32 @@ pub(crate) fn layout_figure_grid(
     (total_h, kind)
 }
 
-/// Lay out a single `::: figure` / `::: asset` block with kernel-certified parity and DPI checks.
+/// Refuse a figure whose file cannot be drawn, so that none is an empty box in a passing run.
+pub(crate) fn require_file(src: &str, assets: &AssetMap, span: Span, diags: &mut Vec<Diagnostic>) {
+    let why = if src.is_empty() {
+        "a figure needs `src`, the `.toml` or `.png` file it draws".to_owned()
+    } else if assets.tympan_sources.contains_key(src) {
+        // A figure that Tympan refuses has its own error.
+        return;
+    } else {
+        match assets.pngs.get(src) {
+            Some(bytes) if inspect_png(bytes).is_some() => return,
+            Some(_) => format!("`{src}` is not a PNG that can be read"),
+            None => format!(
+                "figure file `{src}` was not read: a figure is a `.toml` or `.png` file beside the document"
+            ),
+        }
+    };
+    diags.push(Diagnostic {
+        code: "F005".to_owned(),
+        severity: Severity::Error,
+        message: why,
+        span: Some(span),
+        fixes: Vec::new(),
+    });
+}
+
+/// Lay out a single `::: figure` / `::: asset` block with its DPI checks.
 pub(crate) fn layout_figure_block(
     id: Option<&str>,
     fig_n: u32,
@@ -361,8 +386,9 @@ pub(crate) fn layout_figure_block(
         _ => None,
     };
 
+    require_file(&src, assets, span, diags);
     let (img_w, img_h, frame, px_w, px_h) =
-        resolve_figure_box(&src, attrs, scale, req_frame, measure, assets, span, diags);
+        resolve_figure_box(&src, scale, req_frame, measure, assets, span, diags);
     let img_x0 = bounds
         .x0
         .saturating_add((measure.saturating_sub(img_w)) / 2);
@@ -388,10 +414,8 @@ pub(crate) fn layout_figure_block(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
 fn resolve_figure_box(
     src: &str,
-    attrs: &std::collections::BTreeMap<String, AttrValue>,
     scale: i32,
     req_frame: Option<&str>,
     measure: i32,
@@ -404,33 +428,6 @@ fn resolve_figure_box(
     {
         let (w, h, fr) = place_png_asset(m, scale, req_frame, measure, Some(span), diags);
         return (w, h, fr, Some(m.width_px), Some(m.height_px));
-    }
-    if let Some(AttrValue::Int(scene_w)) = attrs.get("scene_width") {
-        let sw = (*scene_w).clamp(1, 2000) as i32;
-        let placed_w = sw.saturating_mul(SUB_PER_SCENE);
-        if !figure_parity_ok(sw, placed_w) || placed_w > measure {
-            diags.push(Diagnostic {
-                code: "F003".to_owned(),
-                severity: Severity::Error,
-                message: format!(
-                    "figure scene_width {sw} exceeds printable column ({} units)",
-                    measure / SUB_PER_SCENE
-                ),
-                span: Some(span),
-                fixes: Vec::new(),
-            });
-        }
-        let sh = match attrs.get("scene_height") {
-            Some(AttrValue::Int(n)) => (*n).clamp(40, 1200) as i32,
-            _ => 200,
-        };
-        return (
-            placed_w.min(measure),
-            sh.saturating_mul(SUB_PER_SCENE),
-            FigureFrame::None,
-            None,
-            None,
-        );
     }
     (
         measure.min(pt_to_sub(420)),

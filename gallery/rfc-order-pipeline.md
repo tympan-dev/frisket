@@ -28,7 +28,7 @@ Incoming orders land on a partitioned write-ahead log (`wal.orders.v2`) and fan 
 workers over bounded lease windows. Every retry is keyed by deterministic idempotency tokens so
 double-settlement is impossible even across regional failovers.
 
-::: figure pipeline { src = "figures/pipeline.toml", scene_width = 624, scene_height = 220, caption = "End-to-end order pipeline calibrated at 624 Tympan units (6.5 in)" }
+::: figure pipeline { src = "figures/pipeline.toml", caption = "End-to-end order pipeline" }
 
 ## Latency Targets {#targets}
 

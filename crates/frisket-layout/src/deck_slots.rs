@@ -9,7 +9,7 @@ use frisket_model::diag::{Diagnostic, Severity};
 use frisket_model::layout::{AssetMap, FigureFrame, KitSpec, PlacedItem, PlacedLine};
 use frisket_model::span::{BoxRect, Span};
 
-use crate::assets::{inspect_png, place_png_in_slot};
+use crate::assets::{inspect_png, place_png_in_slot, require_file};
 use crate::blocks::prose;
 use crate::knuth_plass::break_paragraph;
 use crate::list::{Indent, set_items};
@@ -179,7 +179,6 @@ pub(crate) fn place_figure_slide(
     blocks: &[&Block],
     area: Rect,
     assets: &AssetMap,
-    span: Span,
     elements: &mut Vec<PlacedSlideElement>,
     diags: &mut Vec<Diagnostic>,
 ) {
@@ -195,7 +194,7 @@ pub(crate) fn place_figure_slide(
                 attrs,
                 area,
                 assets,
-                span,
+                b.span,
                 elements,
                 diags,
             );
@@ -224,7 +223,7 @@ fn place_generic_slot(
             ..
         } = &b.kind
         {
-            return place_figure_in_rect(object_id, attrs, rect, assets, span, elements, diags);
+            return place_figure_in_rect(object_id, attrs, rect, assets, b.span, elements, diags);
         }
         if let BlockKind::PipeTable {
             headers,
@@ -317,6 +316,7 @@ fn place_figure_in_rect(
         Some(AttrValue::Str(s) | AttrValue::Ident(s)) => Some(s.as_str()),
         _ => None,
     };
+    require_file(&src, assets, span, diags);
     let cap_h = if caption.is_empty() { 0 } else { pt_to_sub(18) };
     let avail_w = (rect.x1 - rect.x0).max(1);
     let avail_h = (rect.y1 - rect.y0).saturating_sub(cap_h).max(1);

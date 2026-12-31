@@ -11,8 +11,6 @@ const ALIASES: &[(&str, &str)] = &[
     ("alt", "caption"),
     ("path", "src"),
     ("file", "src"),
-    ("width", "scene_width"),
-    ("height", "scene_height"),
     ("slide_aspect", "slide_size"),
     ("aspect", "slide_size"),
     ("page_size", "page"),
