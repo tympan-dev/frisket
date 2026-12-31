@@ -10,7 +10,9 @@ pub mod guide;
 mod place;
 pub mod reconcile;
 mod tympan_bridge;
+mod web_fonts;
 
+use crate::web_fonts::with_fonts;
 use frisket_export_docx::render_docx;
 use frisket_export_gdocs::encode_patch_bundle;
 use frisket_export_html::{render_html_with_assets, render_html_workbench_with_assets};
@@ -283,9 +285,10 @@ pub fn render_source_html(src: &str) -> (Option<String>, Report) {
 #[must_use]
 pub fn render_source_html_with_assets(src: &str, assets: &AssetMap) -> (Option<String>, Report) {
     let (placed, report, compiled) = evaluate_with_tympan(src, assets);
-    let html = placed
-        .as_ref()
-        .map(|doc| render_html_with_assets(&doc.unpaginated(), &compiled.assets));
+    let html = placed.as_ref().map(|doc| {
+        let html = render_html_with_assets(&doc.unpaginated(), &compiled.assets);
+        with_fonts(&html, &doc.kit)
+    });
     (html, report)
 }
 
@@ -307,7 +310,13 @@ pub fn render_source_html_workbench(
             .as_ref()
             .map(|before| changed_block_indices(before, &after))
             .unwrap_or_default();
-        render_html_workbench_with_assets(&after, &compiled.assets, &changed, Some(before_name))
+        let html = render_html_workbench_with_assets(
+            &after,
+            &compiled.assets,
+            &changed,
+            Some(before_name),
+        );
+        with_fonts(&html, &after.kit)
     });
     (html, report)
 }

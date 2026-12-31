@@ -11,6 +11,7 @@ use frisket_model::layout::AssetMap;
 use frisket_source::{check_semantics, parse_document};
 
 use crate::place::place_findings;
+use crate::web_fonts::with_fonts;
 use crate::{check_doc_roles, layout_fonts_for, pdf_fonts_for, tympan_bridge};
 
 /// Check a `kind = "deck"` Frisket Mark document end-to-end with assets.
@@ -51,7 +52,9 @@ pub fn render_deck_pptx_with_assets(src: &str, assets: &AssetMap) -> (Option<Vec
 #[must_use]
 pub fn render_deck_html_with_assets(src: &str, assets: &AssetMap) -> (Option<String>, Report) {
     let (deck, report, compiled) = evaluate_deck(src, assets);
-    let html = deck.as_ref().map(|d| render_deck_html(d, &compiled.assets));
+    let html = deck
+        .as_ref()
+        .map(|d| with_fonts(&render_deck_html(d, &compiled.assets), &d.kit));
     (html, report)
 }
 

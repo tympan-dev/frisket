@@ -85,7 +85,8 @@ allowed_deps = ["frisket_model", "frisket_kernel"]
 [components.frisket_export_html]
 match = ["frisket_export_html"]
 effects = []
-external_deps = []
+# Which glyph a character has, to cut the fonts a page carries.
+external_deps = ["skrifa"]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_engine]

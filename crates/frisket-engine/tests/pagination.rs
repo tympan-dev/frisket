@@ -122,9 +122,8 @@ fn a_heading_leaves_the_page_with_what_it_introduces() {
     let table = format!("| A | B |\n|---|---|\n{}", row.repeat(12));
     for filler in 10..45 {
         let body = "A short line.\n\n".repeat(filler);
-        let src = format!(
-            "+++\ntitle = \"Carry\"\nkit = \"frisket\"\n+++\n\n{body}# Figures\n\n{table}"
-        );
+        let src =
+            format!("+++\ntitle = \"Carry\"\nkit = \"frisket\"\n+++\n\n{body}# Figures\n\n{table}");
         let (placed, report) = check_source(&src);
         assert!(report.ok, "{filler}: {:#?}", report.diagnostics);
         let blocks = placed.expect("placed").blocks;

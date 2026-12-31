@@ -21,6 +21,10 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ### Fixed
 
+- **HTML carries its fonts (`#65`):** A page without Inter on the reader's machine fell back to another
+  face, and lines broke where nobody had checked. Each page and deck now holds subsets of the faces it
+  was measured in, with their licences, and sets them without kerning or ligatures, as measured. A page
+  is some 350 to 550 KB larger.
 - **A missing figure is an error (`#73`):** A `src` that was not there, no `src` at all, or a PNG that
   cannot be read drew an empty box and the run was `ok`. Each is refused (`F005`) at its place.
   `scene_width` and `scene_height`, which only sized such a box, are gone.
