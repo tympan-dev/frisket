@@ -80,7 +80,7 @@ fn collect_slide_element_chars(
                 collect_lines_chars(p, false, out);
             }
             for b in bullets {
-                collect_lines_chars(b, false, out);
+                collect_lines_chars(&b.lines, false, out);
             }
         }
         SlideElementKind::Card {
@@ -100,7 +100,7 @@ fn collect_slide_element_chars(
                 collect_lines_chars(p, false, out);
             }
             for b in bullets {
-                collect_lines_chars(b, false, out);
+                collect_lines_chars(&b.lines, false, out);
             }
         }
         SlideElementKind::Table { rows, .. } => {
@@ -193,7 +193,7 @@ fn collect_kind_chars(kind: &PlacedKind, out: &mut BTreeMap<PdfFontSlot, BTreeSe
         }
         PlacedKind::List { items, .. } => {
             for it in items {
-                collect_lines_chars(it, false, out);
+                collect_lines_chars(&it.lines, false, out);
             }
         }
         PlacedKind::Divider => {}

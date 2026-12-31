@@ -187,7 +187,7 @@ fn refs_in_blocks<'a>(blocks: &'a [Block], out: &mut Vec<(RefNamespace, &'a str,
             }
             BlockKind::List { items, .. } => {
                 for item in items {
-                    refs_in_inlines(item, out);
+                    refs_in_inlines(&item.inlines, out);
                 }
             }
             _ => {}

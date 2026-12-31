@@ -11,7 +11,7 @@ use frisket_model::deck::{
     SlideTemplate,
 };
 use frisket_model::diag::{Diagnostic, ReadingPage, Severity};
-use frisket_model::layout::{AssetMap, KitSpec, PlacedLine};
+use frisket_model::layout::{AssetMap, KitSpec, PlacedItem, PlacedLine};
 use frisket_model::span::Span;
 
 use crate::balanced::break_balanced;
@@ -270,15 +270,7 @@ fn layout_single_slide(
             );
         }
         SlideTemplate::Figure => {
-            place_figure_slide(
-                &id,
-                &body_blocks,
-                body_area,
-                assets,
-                span,
-                &mut elements,
-                diags,
-            );
+            place_figure_slide(&id, &body_blocks, body_area, assets, &mut elements, diags);
         }
         SlideTemplate::Split => {
             place_split_slide(
@@ -367,7 +359,7 @@ fn count_slide_words(
                 paragraphs,
                 bullets,
                 ..
-            } => n += count_line_groups(paragraphs) + count_line_groups(bullets),
+            } => n += count_line_groups(paragraphs) + count_item_words(bullets),
             SlideElementKind::Card {
                 metric,
                 title_lines: ct,
@@ -382,12 +374,20 @@ fn count_slide_words(
                     .iter()
                     .map(|l| l.split_whitespace().count())
                     .sum::<usize>();
-                n += count_line_groups(paragraphs) + count_line_groups(bullets);
+                n += count_line_groups(paragraphs) + count_item_words(bullets);
             }
             _ => {}
         }
     }
     n
+}
+
+fn count_item_words(items: &[PlacedItem]) -> usize {
+    items
+        .iter()
+        .flat_map(|i| i.lines.iter())
+        .map(|l| l.text.split_whitespace().count())
+        .sum()
 }
 
 fn count_line_groups(groups: &[Vec<PlacedLine>]) -> usize {

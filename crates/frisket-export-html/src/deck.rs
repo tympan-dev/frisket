@@ -3,8 +3,9 @@
 use frisket_kernel::SUB_PER_PT;
 use frisket_model::ast::TableAlign;
 use frisket_model::deck::{PlacedDeck, SlideElementKind, SlideTemplate};
-use frisket_model::layout::{AssetMap, KitSpec, PlacedLine, PlacedRow, RunStyle};
+use frisket_model::layout::{AssetMap, KitSpec, PlacedItem, PlacedLine, PlacedRow, RunStyle};
 
+use crate::gdocs_html::render_nested;
 use crate::gdocs_runs::{body_font, escape_html as esc, heading_font, mono_font};
 use frisket_model::base64::encode_base64;
 
@@ -203,7 +204,7 @@ fn render_card_html(
     metric: Option<&str>,
     title_lines: &[String],
     paragraphs: &[Vec<PlacedLine>],
-    bullets: &[Vec<PlacedLine>],
+    bullets: &[PlacedItem],
     kit: &KitSpec,
     out: &mut String,
 ) {
@@ -240,21 +241,21 @@ fn render_card_html(
         render_deck_lines(p, kit, out);
         out.push_str("</p>");
     }
-    if !bullets.is_empty() {
-        out.push_str("<ul style=\"margin:0;padding-left:18px;font-size:14px;line-height:1.5;\">");
-        for b in bullets {
+    render_nested(
+        bullets,
+        out,
+        " style=\"margin:0;padding-left:18px;font-size:14px;line-height:1.5;\"",
+        |item, out| {
             out.push_str("<li style=\"margin-bottom:4px;\">");
-            render_deck_lines(b, kit, out);
-            out.push_str("</li>");
-        }
-        out.push_str("</ul>");
-    }
+            render_deck_lines(&item.lines, kit, out);
+        },
+    );
     out.push_str("</div>");
 }
 
 fn render_text_slot_html(
     paragraphs: &[Vec<PlacedLine>],
-    bullets: &[Vec<PlacedLine>],
+    bullets: &[PlacedItem],
     kit: &KitSpec,
     out: &mut String,
 ) {
@@ -264,15 +265,15 @@ fn render_text_slot_html(
         render_deck_lines(p, kit, out);
         out.push_str("</p>");
     }
-    if !bullets.is_empty() {
-        out.push_str("<ul style=\"margin:0;padding-left:20px;font-size:16px;line-height:1.52;\">");
-        for b in bullets {
+    render_nested(
+        bullets,
+        out,
+        " style=\"margin:0;padding-left:20px;font-size:16px;line-height:1.52;\"",
+        |item, out| {
             out.push_str("<li style=\"margin-bottom:6px;\">");
-            render_deck_lines(b, kit, out);
-            out.push_str("</li>");
-        }
-        out.push_str("</ul>");
-    }
+            render_deck_lines(&item.lines, kit, out);
+        },
+    );
     out.push_str("</div>");
 }
 

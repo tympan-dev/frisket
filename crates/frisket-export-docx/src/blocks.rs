@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use frisket_model::layout::{KitSpec, PlacedKind, PlacedLine, PlacedSubFigure};
+use frisket_model::layout::{KitSpec, PlacedItem, PlacedKind, PlacedLine, PlacedSubFigure};
 
 use crate::pkg_xml::{escape_xml, hex6, sub_to_emu, sub_to_half_pt, sub_to_twip};
 use crate::runs::{RunProps, push_run, render_lines_docx};
@@ -40,12 +40,18 @@ pub(crate) fn push_table_separator(out: &mut String) {
     );
 }
 
+/// The next free identifiers of a document.
+pub(crate) struct Ids {
+    pub(crate) docpr: u32,
+    pub(crate) num: u32,
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_block_docx(
     kind: &PlacedKind,
     kit: &KitSpec,
     image_rids: &BTreeMap<String, (String, String)>,
-    next_docpr_id: &mut u32,
+    ids: &mut Ids,
     out: &mut String,
 ) {
     match kind {
@@ -93,7 +99,7 @@ pub(crate) fn render_block_docx(
             *img_rect,
             kit,
             image_rids,
-            next_docpr_id,
+            &mut ids.docpr,
             out,
         ),
         PlacedKind::FigureGrid {
@@ -101,8 +107,8 @@ pub(crate) fn render_block_docx(
             caption,
             items,
             ..
-        } => render_figure_grid(number, caption, items, kit, image_rids, next_docpr_id, out),
-        PlacedKind::List { ordered, items } => render_list(*ordered, items, kit, out),
+        } => render_figure_grid(number, caption, items, kit, image_rids, &mut ids.docpr, out),
+        PlacedKind::List { items, .. } => render_list(items, kit, &mut ids.num, out),
         PlacedKind::Divider => render_divider(kit, out),
     }
 }
@@ -233,16 +239,26 @@ fn render_paragraph(lines: &[PlacedLine], kit: &KitSpec, out: &mut String) {
     out.push_str("</w:p>\n");
 }
 
-fn render_list(ordered: bool, items: &[Vec<PlacedLine>], kit: &KitSpec, out: &mut String) {
+/// Numbering 1 is the bullets; each numbered list, nested or not, has one of its own from 2, so
+/// that it starts at 1.
+fn render_list(items: &[PlacedItem], kit: &KitSpec, next_num_id: &mut u32, out: &mut String) {
     let sz = sub_to_half_pt(kit.scale.body_size_sub);
-    let num_id = if ordered { 2 } else { 1 };
+    // The numbering of the numbered list open at each depth.
+    let mut open: Vec<u32> = Vec::new();
     for (idx, item) in items.iter().enumerate() {
         let after = if idx + 1 == items.len() { 160 } else { 60 };
+        let depth = usize::from(item.depth);
+        open.resize(depth + 1, 1);
+        if item.ordered && item.number == 1 {
+            open[depth] = *next_num_id;
+            *next_num_id = next_num_id.saturating_add(1);
+        }
+        let num_id = if item.ordered { open[depth] } else { 1 };
         out.push_str(&format!(
-            "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{num_id}\"/></w:numPr>\
+            "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"{depth}\"/><w:numId w:val=\"{num_id}\"/></w:numPr>\
              <w:spacing w:before=\"0\" w:after=\"{after}\" w:line=\"348\" w:lineRule=\"auto\"/></w:pPr>"
         ));
-        render_lines_docx(item, sz, false, kit, out);
+        render_lines_docx(&item.lines, sz, false, kit, out);
         out.push_str("</w:p>\n");
     }
 }

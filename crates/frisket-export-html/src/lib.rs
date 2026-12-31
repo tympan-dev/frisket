@@ -6,8 +6,10 @@ mod base64;
 mod deck;
 mod gdocs_html;
 mod gdocs_runs;
+mod webfont;
 
 pub use deck::render_deck_html;
+pub use webfont::{WebFace, embed_fonts};
 
 use frisket_kernel::SUB_PER_PT;
 use frisket_model::layout::{AssetMap, KitSpec, PlacedDoc};

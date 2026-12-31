@@ -70,6 +70,24 @@ pub const DM_SANS_REGULAR_TTF: &[u8] =
 /// Bundled DM Sans Bold (static `wght=700`) OFL font bytes.
 pub const DM_SANS_BOLD_TTF: &[u8] = include_bytes!("../../../kits/frisket/fonts/DMSans-Bold.ttf");
 
+/// The licence of the Inter faces that `tympan-kit` embeds, which carries no licence text itself.
+pub const INTER_LICENCE: &str = include_str!("../../../kits/frisket/fonts/Inter-OFL.txt");
+
+/// The licence of the `JetBrains Mono` face that `tympan-kit` embeds.
+pub const JETBRAINS_MONO_LICENCE: &str =
+    include_str!("../../../kits/frisket/fonts/JetBrainsMono-OFL.txt");
+
+/// The licence of the bundled Source Serif 4 faces.
+pub const SOURCE_SERIF_LICENCE: &str =
+    include_str!("../../../kits/frisket/fonts/SourceSerif4-OFL.txt");
+
+/// The licence of the bundled Plus Jakarta Sans faces.
+pub const PLUS_JAKARTA_LICENCE: &str =
+    include_str!("../../../kits/frisket/fonts/PlusJakartaSans-OFL.txt");
+
+/// The licence of the bundled DM Sans faces.
+pub const DM_SANS_LICENCE: &str = include_str!("../../../kits/frisket/fonts/DMSans-OFL.txt");
+
 /// Fonts verified to exist natively in Google Docs (`WeightedFontFamily`) and as OFL `.ttf`s.
 pub const GOOGLE_DOCS_NATIVE_FONTS: &[&str] = &[
     "Inter",

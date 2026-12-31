@@ -16,8 +16,6 @@ fn sample(key: &str) -> (&'static str, &'static str) {
         "src" => ("\"b.png\"", ""),
         "scale" => ("3", ""),
         "frame" => ("mat", ""),
-        "scene_width" => ("300", ""),
-        "scene_height" => ("300", "scene_width = 300"),
         "template" => ("section", "title = \"T\""),
         "subtitle" => ("\"A subtitle\"", ""),
         "kicker" => ("\"A kicker\"", ""),

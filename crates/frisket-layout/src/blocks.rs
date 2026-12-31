@@ -4,14 +4,15 @@ use std::collections::BTreeMap;
 
 use frisket_kernel::typeset::{Rect, line_fits_measure};
 use frisket_kernel::{SUB_PER_PT, pt_to_sub};
-use frisket_model::ast::{AttrValue, Block, BlockKind, ContainerKind, Inline, LeafKind};
+use frisket_model::ast::{AttrValue, Block, BlockKind, ContainerKind, Inline, LeafKind, ListItem};
 use frisket_model::diag::{Diagnostic, Severity};
 use frisket_model::layout::{AssetMap, KitSpec, PlacedKind};
 use frisket_model::span::Span;
 
 use crate::assets::{layout_figure_block, layout_figure_grid};
 use crate::balanced::break_balanced;
-use crate::knuth_plass::break_paragraph;
+use crate::knuth_plass::{Family, Setting, break_paragraph};
+use crate::list::{Indent, set_items};
 use crate::math::layout_formula;
 use crate::measure::{FaceKind, Measurer};
 use crate::microtype::typeset_prose;
@@ -37,7 +38,6 @@ pub(crate) struct MeasuredBlock {
     pub(crate) keep_with_next: bool,
     pub(crate) height: i32,
     pub(crate) kind: PlacedKind,
-    pub(crate) para_lines: u32,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -86,7 +86,6 @@ pub(crate) fn measure_block(
                     text: wrapped.join("\n"),
                     id: id.clone(),
                 },
-                para_lines: 0,
             }
         }
         BlockKind::Paragraph { inlines } => {
@@ -122,7 +121,6 @@ pub(crate) fn measure_block(
                 keep_with_next: false,
                 height,
                 kind,
-                para_lines: 0,
             }
         }
         BlockKind::Container {
@@ -148,7 +146,6 @@ pub(crate) fn measure_block(
                 keep_with_next: false,
                 height,
                 kind,
-                para_lines: 0,
             }
         }
         BlockKind::Container {
@@ -176,7 +173,6 @@ pub(crate) fn measure_block(
             keep_with_next: false,
             height: pt_to_sub(4),
             kind: PlacedKind::Divider,
-            para_lines: 0,
         },
         BlockKind::Leaf { id, attrs, .. } => {
             counters.fig += 1;
@@ -195,7 +191,6 @@ pub(crate) fn measure_block(
                 keep_with_next: false,
                 height,
                 kind,
-                para_lines: 0,
             }
         }
         BlockKind::PipeTable {
@@ -218,12 +213,31 @@ pub(crate) fn measure_block(
                     pad_y_sub: pt_to_sub(5),
                     rows: placed_rows,
                 },
-                para_lines: 0,
             }
         }
-        BlockKind::List { ordered, items } => {
-            measure_list(*ordered, items, measure, kit, refs, measurer)
-        }
+        BlockKind::List { ordered, items } => measure_list(
+            *ordered,
+            items,
+            measure,
+            refs,
+            prose(kit.scale.body_size_sub, kit, measurer),
+            block.span,
+            diags,
+        ),
+    }
+}
+
+/// Body-family text at `size_sub`.
+pub(crate) fn prose<'a>(
+    size_sub: i32,
+    kit: &'a KitSpec,
+    measurer: &'a Measurer<'a>,
+) -> Setting<'a> {
+    Setting {
+        size_sub,
+        family: Family::Prose,
+        kit,
+        measurer,
     }
 }
 
@@ -237,16 +251,10 @@ fn measure_paragraph(
     diags: &mut Vec<Diagnostic>,
 ) -> MeasuredBlock {
     let runs = inlines_to_runs(inlines, refs);
-    let (mut lines, all_fit) =
-        break_paragraph(&runs, measure, kit.scale.body_size_sub, kit, measurer);
+    let set = prose(kit.scale.body_size_sub, kit, measurer);
+    let (mut lines, all_fit) = break_paragraph(&runs, measure, set);
     if !all_fit {
-        diags.push(Diagnostic {
-            code: "L001".to_owned(),
-            severity: Severity::Error,
-            message: "overfull paragraph line exceeds printable measure".to_owned(),
-            span: Some(span),
-            fixes: Vec::new(),
-        });
+        diags.push(overfull("paragraph", span));
     }
     let total_lines = lines.len() as u32;
     for (li, line) in lines.iter_mut().enumerate() {
@@ -261,7 +269,6 @@ fn measure_paragraph(
         keep_with_next: false,
         height,
         kind: PlacedKind::Paragraph { lines },
-        para_lines: total_lines,
     }
 }
 
@@ -309,7 +316,6 @@ fn measure_code(
             lang: lang.map(ToOwned::to_owned),
             lines: code_lines,
         },
-        para_lines: 0,
     }
 }
 
@@ -340,13 +346,8 @@ fn measure_callout(
     for (p_idx, child) in children.iter().enumerate() {
         if let BlockKind::Paragraph { inlines } = &child.kind {
             let runs = inlines_to_runs(inlines, refs);
-            let (lines, _) = break_paragraph(
-                &runs,
-                inner_measure,
-                pt_to_sub(9) + SUB_PER_PT / 2,
-                kit,
-                measurer,
-            );
+            let set = prose(pt_to_sub(9) + SUB_PER_PT / 2, kit, measurer);
+            let (lines, _) = break_paragraph(&runs, inner_measure, set);
             if p_idx > 0 {
                 body_h = body_h.saturating_add(pt_to_sub(4));
             }
@@ -367,7 +368,6 @@ fn measure_callout(
             title,
             paragraphs,
         },
-        para_lines: 0,
     }
 }
 
@@ -386,33 +386,44 @@ fn numbered_title(kind: ContainerKind, number: u32, attrs: &BTreeMap<String, Att
 
 fn measure_list(
     ordered: bool,
-    items: &[Vec<Inline>],
+    items: &[ListItem],
     measure: i32,
-    kit: &KitSpec,
     refs: &RefLabels,
-    measurer: &Measurer<'_>,
+    set: Setting<'_>,
+    span: Span,
+    diags: &mut Vec<Diagnostic>,
 ) -> MeasuredBlock {
-    let item_measure = measure.saturating_sub(pt_to_sub(16));
-    let mut placed_items = Vec::new();
-    let mut total_h = 0i32;
-    for item in items {
-        let runs = inlines_to_runs(item, refs);
-        let (lines, _) =
-            break_paragraph(&runs, item_measure, kit.scale.body_size_sub, kit, measurer);
-        total_h = total_h
-            .saturating_add((lines.len().max(1) as i32) * kit.scale.body_leading_sub)
-            .saturating_add(pt_to_sub(3));
-        placed_items.push(lines);
+    let indent = Indent {
+        marker: pt_to_sub(16),
+        level: pt_to_sub(16),
+    };
+    let (placed_items, all_fit) = set_items(items, measure, indent, refs, set);
+    if !all_fit {
+        diags.push(overfull("list item", span));
     }
+    let total_h = placed_items.iter().fold(0i32, |total, item| {
+        total
+            .saturating_add((item.lines.len().max(1) as i32) * set.kit.scale.body_leading_sub)
+            .saturating_add(pt_to_sub(3))
+    });
     MeasuredBlock {
         space_before: pt_to_sub(2),
-        space_after: kit.scale.para_gap_sub,
+        space_after: set.kit.scale.para_gap_sub,
         keep_with_next: false,
         height: total_h,
         kind: PlacedKind::List {
             ordered,
             items: placed_items,
         },
-        para_lines: 0,
+    }
+}
+
+fn overfull(what: &str, span: Span) -> Diagnostic {
+    Diagnostic {
+        code: "L001".to_owned(),
+        severity: Severity::Error,
+        message: format!("overfull {what} line exceeds printable measure"),
+        span: Some(span),
+        fixes: Vec::new(),
     }
 }

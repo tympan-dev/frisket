@@ -55,7 +55,7 @@ pub fn reconcile_doc_snapshot_for_tab(
     tab_override: Option<&str>,
 ) -> (Option<PatchBundle>, Option<String>, Report) {
     let (placed, mut report, compiled) = evaluate_with_tympan(src, assets);
-    let Some(doc) = placed else {
+    let Some(doc) = placed.map(|d| d.unpaginated()) else {
         return (None, None, report);
     };
     let use_v2 = live.schema == SNAPSHOT_SCHEMA_V2
@@ -89,7 +89,7 @@ pub fn reconcile_doc_empty(
     tab_id: Option<String>,
 ) -> (Option<PatchBundle>, Option<String>, Report) {
     let (placed, mut report, compiled) = evaluate_with_tympan(src, assets);
-    let Some(doc) = placed else {
+    let Some(doc) = placed.map(|d| d.unpaginated()) else {
         return (None, None, report);
     };
     let (bundle, diff_diags) = build_empty_doc_bundle(&doc, &compiled.assets, "", "", tab_id, true);
@@ -230,7 +230,8 @@ fn placed_doc_plain_text(doc: &PlacedDoc) -> String {
             PlacedKind::List { items, .. } => {
                 for item in items {
                     lines.push(
-                        item.iter()
+                        item.lines
+                            .iter()
                             .map(|l| l.text.as_str())
                             .collect::<Vec<_>>()
                             .join(" "),

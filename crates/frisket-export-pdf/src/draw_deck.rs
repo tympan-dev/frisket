@@ -8,9 +8,9 @@ use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect as PdfRect, Ref, TextS
 
 use crate::draw::{draw_text, hex_rgb, sub_to_pt};
 use crate::draw_deck_elements::draw_slide_element;
-use crate::draw_tympan::TympanVector;
 use crate::fonts::{FontEncoder, FontRefTuple, PdfFontSlot, PdfFonts, write_embedded_font};
 use crate::images::{DecodedImage, decode_png_rgb, zlib_compress};
+use crate::picture::{TympanVector, write_forms};
 
 /// Render a kernel-validated 16:9 [`PlacedDeck`] into deterministic native vector PDF 1.7 bytes.
 #[must_use]
@@ -87,6 +87,8 @@ pub fn render_deck_pdf(
             xobj.finish();
         }
     }
+
+    write_forms(&mut pdf, &mut alloc, drawings, &mut image_refs);
 
     for (idx, slide) in deck.slides.iter().enumerate() {
         let stream =

@@ -13,7 +13,47 @@ pub struct StyledWord {
     pub style: RunStyle,
     pub role: Option<String>,
     pub width_sub: i32,
+    /// Advance of the space that follows, in the face that space is drawn in.
+    pub space_sub: i32,
     pub space_after: bool,
+}
+
+/// Which families a run is drawn in: prose uses the body family, table cells the heading family.
+/// Lines must be measured in the faces the exporters draw, so this is the measuring side of that rule.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Family {
+    Prose,
+    Table,
+}
+
+impl Family {
+    fn regular(self) -> FaceKind {
+        match self {
+            Self::Prose => FaceKind::Regular,
+            Self::Table => FaceKind::HeadingRegular,
+        }
+    }
+
+    /// The face a run of `style` is drawn in.
+    fn face(self, style: RunStyle) -> FaceKind {
+        match style {
+            RunStyle::Regular | RunStyle::Link => self.regular(),
+            RunStyle::Bold if self == Self::Table => FaceKind::HeadingBold,
+            RunStyle::Bold => FaceKind::Bold,
+            RunStyle::Italic => FaceKind::Italic,
+            RunStyle::Code | RunStyle::Math => FaceKind::Mono,
+            RunStyle::Badge => FaceKind::HeadingBold,
+        }
+    }
+}
+
+/// What the measurer needs to know about the place a run is set in.
+#[derive(Clone, Copy)]
+pub struct Setting<'a> {
+    pub size_sub: i32,
+    pub family: Family,
+    pub kit: &'a KitSpec,
+    pub measurer: &'a Measurer<'a>,
 }
 
 /// Break styled runs into optimal lines minimizing squared raggedness + short-widow penalties.
@@ -21,31 +61,36 @@ pub struct StyledWord {
 pub fn break_paragraph(
     runs: &[PlacedRun],
     measure_sub: i32,
-    size_sub: i32,
-    kit: &KitSpec,
-    measurer: &Measurer<'_>,
+    set: Setting<'_>,
 ) -> (Vec<PlacedLine>, bool) {
-    let words = tokenize_runs(runs, size_sub, kit, measurer);
+    let words = tokenize_runs(runs, set);
     if words.is_empty() {
         return (Vec::new(), true);
     }
-    let space_w = measurer.space_sub(FaceKind::Regular, size_sub);
-    let breaks = solve_dp(&words, measure_sub, space_w);
-    emit_lines(&words, &breaks, measure_sub, space_w)
+    let breaks = solve_dp(&words, measure_sub);
+    emit_lines(&words, &breaks, measure_sub)
 }
 
-fn span_width(words: &[StyledWord], i: usize, j: usize, space_w: i32) -> i32 {
+/// The width of the runs set on one line, and the width of their widest word.
+#[must_use]
+pub fn content_widths(runs: &[PlacedRun], set: Setting<'_>) -> (i32, i32) {
+    let words = tokenize_runs(runs, set);
+    let widest = words.iter().map(|w| w.width_sub).max().unwrap_or(0);
+    (span_width(&words, 0, words.len()), widest)
+}
+
+fn span_width(words: &[StyledWord], i: usize, j: usize) -> i32 {
     let mut w: i32 = 0;
     for (k, word) in words.iter().enumerate().take(j).skip(i) {
         w = w.saturating_add(word.width_sub);
         if k + 1 < j && word.space_after {
-            w = w.saturating_add(space_w);
+            w = w.saturating_add(word.space_sub);
         }
     }
     w
 }
 
-fn solve_dp(words: &[StyledWord], measure_sub: i32, space_w: i32) -> Vec<(usize, usize)> {
+fn solve_dp(words: &[StyledWord], measure_sub: i32) -> Vec<(usize, usize)> {
     const INF: i128 = i128::MAX / 4;
     let n = words.len();
     let mut dp = vec![INF; n + 1];
@@ -55,7 +100,7 @@ fn solve_dp(words: &[StyledWord], measure_sub: i32, space_w: i32) -> Vec<(usize,
     for j in 1..=n {
         let is_last = j == n;
         for i in (0..j).rev() {
-            let w = span_width(words, i, j, space_w);
+            let w = span_width(words, i, j);
             if w > measure_sub && j > i + 1 {
                 break;
             }
@@ -101,27 +146,20 @@ fn emit_lines(
     words: &[StyledWord],
     breaks: &[(usize, usize)],
     measure_sub: i32,
-    space_w: i32,
 ) -> (Vec<PlacedLine>, bool) {
     let mut all_fit = true;
     let mut lines = Vec::with_capacity(breaks.len());
     for &(start, end) in breaks {
-        let w = span_width(words, start, end, space_w);
+        let w = span_width(words, start, end);
         if !line_fits_measure(w, measure_sub) {
             all_fit = false;
         }
-        lines.push(build_line(words, start, end, w, space_w));
+        lines.push(build_line(words, start, end, w));
     }
     (lines, all_fit)
 }
 
-fn build_line(
-    words: &[StyledWord],
-    start: usize,
-    end: usize,
-    width_sub: i32,
-    space_w: i32,
-) -> PlacedLine {
+fn build_line(words: &[StyledWord], start: usize, end: usize, width_sub: i32) -> PlacedLine {
     let mut line_text = String::new();
     let mut line_runs: Vec<PlacedRun> = Vec::new();
     for (k, word) in words.iter().enumerate().take(end).skip(start) {
@@ -130,7 +168,7 @@ fn build_line(
         if needs_sp {
             line_text.push(' ');
         }
-        push_word_run(&mut line_runs, word, needs_sp, space_w);
+        push_word_run(&mut line_runs, word, needs_sp);
     }
     PlacedLine {
         text: line_text,
@@ -140,7 +178,7 @@ fn build_line(
     }
 }
 
-fn push_word_run(runs: &mut Vec<PlacedRun>, word: &StyledWord, needs_sp: bool, space_w: i32) {
+fn push_word_run(runs: &mut Vec<PlacedRun>, word: &StyledWord, needs_sp: bool) {
     let is_pill = matches!(word.style, RunStyle::Badge | RunStyle::Code);
     if is_pill {
         runs.push(PlacedRun {
@@ -154,7 +192,7 @@ fn push_word_run(runs: &mut Vec<PlacedRun>, word: &StyledWord, needs_sp: bool, s
                 text: " ".to_owned(),
                 style: RunStyle::Regular,
                 role: None,
-                width_sub: space_w,
+                width_sub: word.space_sub,
             });
         }
         return;
@@ -166,7 +204,7 @@ fn push_word_run(runs: &mut Vec<PlacedRun>, word: &StyledWord, needs_sp: bool, s
         word.text.clone()
     };
     let piece_w = if needs_sp {
-        word.width_sub.saturating_add(space_w)
+        word.width_sub.saturating_add(word.space_sub)
     } else {
         word.width_sub
     };
@@ -186,15 +224,10 @@ fn push_word_run(runs: &mut Vec<PlacedRun>, word: &StyledWord, needs_sp: bool, s
     }
 }
 
-fn tokenize_runs(
-    runs: &[PlacedRun],
-    size_sub: i32,
-    kit: &KitSpec,
-    measurer: &Measurer<'_>,
-) -> Vec<StyledWord> {
+fn tokenize_runs(runs: &[PlacedRun], set: Setting<'_>) -> Vec<StyledWord> {
     let mut words = Vec::new();
     for run in runs {
-        tokenize_single_run(run, size_sub, kit, measurer, &mut words);
+        tokenize_single_run(run, set, &mut words);
     }
     if let Some(last) = words.last_mut() {
         last.space_after = false;
@@ -202,38 +235,37 @@ fn tokenize_runs(
     words
 }
 
-fn tokenize_single_run(
-    run: &PlacedRun,
-    size_sub: i32,
-    kit: &KitSpec,
-    measurer: &Measurer<'_>,
-    words: &mut Vec<StyledWord>,
-) {
+/// A code chip or badge is one unbreakable word; the space after it is drawn as ordinary text.
+fn pill_word(run: &PlacedRun, set: Setting<'_>) -> StyledWord {
+    let scale = &set.kit.scale;
+    let (size, pad) = if run.style == RunStyle::Code {
+        (scale.mono_size_sub, pt_to_sub(6))
+    } else {
+        (scale.caption_size_sub, pt_to_sub(11))
+    };
+    let face = set.family.face(run.style);
+    StyledWord {
+        text: run.text.clone(),
+        style: run.style,
+        role: run.role.clone(),
+        width_sub: set
+            .measurer
+            .width_sub(&run.text, face, size)
+            .saturating_add(pad),
+        space_sub: set
+            .measurer
+            .width_sub(" ", set.family.regular(), set.size_sub),
+        space_after: false,
+    }
+}
+
+fn tokenize_single_run(run: &PlacedRun, set: Setting<'_>, words: &mut Vec<StyledWord>) {
     if matches!(run.style, RunStyle::Badge | RunStyle::Code) {
-        let (face, sz, pad) = if run.style == RunStyle::Code {
-            (FaceKind::Mono, kit.scale.mono_size_sub, pt_to_sub(6))
-        } else {
-            (
-                FaceKind::HeadingBold,
-                kit.scale.caption_size_sub,
-                pt_to_sub(11),
-            )
-        };
-        words.push(StyledWord {
-            text: run.text.clone(),
-            style: run.style,
-            role: run.role.clone(),
-            width_sub: measurer.width_sub(&run.text, face, sz).saturating_add(pad),
-            space_after: false,
-        });
+        words.push(pill_word(run, set));
         return;
     }
-    let face = match run.style {
-        RunStyle::Bold => FaceKind::Bold,
-        RunStyle::Italic => FaceKind::Italic,
-        RunStyle::Code | RunStyle::Math => FaceKind::Mono,
-        _ => FaceKind::Regular,
-    };
+    let face = set.family.face(run.style);
+    let space_sub = set.measurer.width_sub(" ", face, set.size_sub);
     let pieces: Vec<&str> = run.text.split(' ').collect();
     for (idx, piece) in pieces.iter().enumerate() {
         if piece.is_empty() {
@@ -246,7 +278,8 @@ fn tokenize_single_run(
             text: (*piece).to_owned(),
             style: run.style,
             role: run.role.clone(),
-            width_sub: measurer.width_sub(piece, face, size_sub),
+            width_sub: set.measurer.width_sub(piece, face, set.size_sub),
+            space_sub,
             space_after: idx + 1 < pieces.len(),
         });
     }

@@ -67,7 +67,13 @@ fn note_text(block: &Block, refs: &RefLabels) -> Option<String> {
         BlockKind::List { items, .. } => Some(
             items
                 .iter()
-                .map(|item| format!("- {}", text(item)))
+                .map(|item| {
+                    format!(
+                        "{}- {}",
+                        "  ".repeat(item.depth.into()),
+                        text(&item.inlines)
+                    )
+                })
                 .collect::<Vec<_>>()
                 .join("\n"),
         ),

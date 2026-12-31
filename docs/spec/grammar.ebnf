@@ -65,10 +65,16 @@ pipe_align_row = "|" , align_cell , { "|" , align_cell } , "|" , LF ;
 align_cell     = [ ":" ] , "-" , "-" , "-" , { "-" } , [ ":" ] ;
 
 bullet_list    = bullet_item , { bullet_item } ;
-bullet_item    = "- " , inlines_nonempty , LF , { "  " , ( block | prose_line ) } ;
+bullet_item    = "- " , inlines_nonempty , LF , { item_line | nested_item } ;
 
 ordered_list   = ordered_item , { ordered_item } ;
-ordered_item   = digits , ". " , inlines_nonempty , LF , { "  " , ( block | prose_line ) } ;
+ordered_item   = digits , ". " , inlines_nonempty , LF , { item_line | nested_item } ;
+
+(* A line indented by two spaces or more goes on with the item above it. A marker indented by two  *)
+(* or more beyond an open list begins a list under the item above it, of either kind; a marker      *)
+(* indented less belongs to the deepest open list it does not stand before. At most nine levels.    *)
+item_line      = "  " , { " " } , prose_line ;
+nested_item    = "  " , { " " } , ( bullet_item | ordered_item ) ;
 
 paragraph      = prose_line , { prose_line } ;
 prose_line     = non_block_start_inlines , LF ;

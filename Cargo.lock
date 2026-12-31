@@ -130,6 +130,7 @@ dependencies = [
  "frisket-source",
  "png",
  "serde_json",
+ "skrifa",
  "tauten",
  "tympan-engine",
  "tympan-model",
@@ -168,6 +169,7 @@ version = "1.2.1"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
+ "skrifa",
 ]
 
 [[package]]
@@ -181,7 +183,6 @@ dependencies = [
  "png",
  "skrifa",
  "subsetter",
- "tympan-kernel",
  "tympan-model",
  "tympan-text",
 ]
@@ -218,6 +219,7 @@ dependencies = [
  "libm",
  "png",
  "skrifa",
+ "tympan-kernel",
 ]
 
 [[package]]

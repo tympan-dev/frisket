@@ -27,5 +27,6 @@ tympan-engine = { workspace = true }
 tympan-model = { workspace = true }
 
 [dev-dependencies]
+skrifa = { workspace = true }
 flate2 = { workspace = true }
 png = { workspace = true }

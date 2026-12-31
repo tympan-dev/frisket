@@ -180,7 +180,11 @@ fn build_subset_font(slot: PdfFontSlot, raw_ttf: &[u8], chars: &BTreeSet<char>) 
             bbox = PdfRect::new(b.x_min, b.y_min, b.x_max, b.y_max);
         }
         let gmetrics = font.glyph_metrics(Size::new(1000.0), LocationRef::default());
-        let _ = remapper.remap(0);
+        let missing = remapper.remap(0);
+        // A character the face does not have is drawn as glyph 0 and measured by its advance.
+        if let Some(w) = gmetrics.advance_width(Default::default()) {
+            widths_1000.insert(missing, w);
+        }
         for &ch in chars {
             if let Some(gid) = cm.map(ch) {
                 let old_id = gid.to_u32() as u16;

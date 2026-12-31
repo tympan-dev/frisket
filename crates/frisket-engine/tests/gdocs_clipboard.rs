@@ -8,6 +8,9 @@
 //!   weight normalization, non-adjacent table separator, crisp sans tables in `editorial`, and
 //!   `user-select:none` on workbench chrome.
 
+#[path = "common/png.rs"]
+mod png_file;
+
 use frisket_engine::{render_source_docx_with_assets, render_source_html_with_assets};
 use frisket_model::layout::AssetMap;
 
@@ -284,9 +287,16 @@ kind = "rfc"
 ::: figure b { src = "b.png", caption = "After migration" }
 :::
 "#;
-    let (pdf, r_pdf) = frisket_engine::render_source_pdf_with_assets(doc_src, &AssetMap::default());
-    let (docx, r_docx) = render_source_docx_with_assets(doc_src, &AssetMap::default());
-    let (html, r_html) = render_source_html_with_assets(doc_src, &AssetMap::default());
+    let mut assets = AssetMap::default();
+    for name in ["a.png", "b.png"] {
+        assets.pngs.insert(
+            name.to_owned(),
+            png_file::solid_png(960, 480, [40, 90, 160]),
+        );
+    }
+    let (pdf, r_pdf) = frisket_engine::render_source_pdf_with_assets(doc_src, &assets);
+    let (docx, r_docx) = render_source_docx_with_assets(doc_src, &assets);
+    let (html, r_html) = render_source_html_with_assets(doc_src, &assets);
     assert!(r_pdf.ok && r_docx.ok && r_html.ok);
     assert!(pdf.expect("pdf").starts_with(b"%PDF-1.7"));
     let docx_xml = inflate_zip_entry(&docx.expect("docx"), "word/document.xml").expect("xml");

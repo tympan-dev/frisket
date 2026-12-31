@@ -158,6 +158,15 @@ pub enum FigureFrame {
 pub struct AssetMap {
     pub pngs: BTreeMap<String, Vec<u8>>,
     pub tympan_sources: BTreeMap<String, Vec<u8>>,
+    /// How large the type of each drawn Tympan figure is, by its `src`.
+    pub figure_types: BTreeMap<String, FigureType>,
+}
+
+/// The canvas of a drawn figure and its smallest type, in one unit.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FigureType {
+    pub canvas: i32,
+    pub smallest_em: i32,
 }
 
 /// One subfigure cell placed inside a side-by-side `::: figure-grid` container.
@@ -168,6 +177,29 @@ pub struct PlacedSubFigure {
     pub caption: String,
     pub img_rect: BoxRect,
     pub frame: FigureFrame,
+}
+
+/// A list item as it is set: its place in the nesting, its number and its lines.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct PlacedItem {
+    pub depth: u8,
+    pub ordered: bool,
+    /// The item's number within its own list, from `1`; `0` for a bulleted item.
+    pub number: u32,
+    pub lines: Vec<PlacedLine>,
+}
+
+impl PlacedItem {
+    /// The marker of the item in outputs that write it as text.
+    #[must_use]
+    pub fn marker(&self) -> String {
+        match (self.ordered, self.depth) {
+            (true, _) => format!("{}.", self.number),
+            (false, 0) => "\u{2022}".to_owned(),
+            (false, 1) => "\u{25E6}".to_owned(),
+            (false, _) => "\u{2013}".to_owned(),
+        }
+    }
 }
 
 /// Kind of placed block on a page.
@@ -223,7 +255,7 @@ pub enum PlacedKind {
     },
     List {
         ordered: bool,
-        items: Vec<Vec<PlacedLine>>,
+        items: Vec<PlacedItem>,
     },
     Divider,
 }
@@ -234,6 +266,9 @@ pub struct PlacedBlock {
     pub page: u32,
     pub rect: BoxRect,
     pub keep_with_next: bool,
+    /// Whether this block is the rest of the paragraph that the block before it began.
+    #[serde(default)]
+    pub continues: bool,
     pub kind: PlacedKind,
 }
 
@@ -245,6 +280,32 @@ pub struct PlacedDoc {
     pub kit: KitSpec,
     pub page_count: u32,
     pub blocks: Vec<PlacedBlock>,
+}
+
+impl PlacedDoc {
+    /// The document with every paragraph that was split across pages or columns made whole again,
+    /// for outputs that reflow and have no pages of their own to keep.
+    #[must_use]
+    pub fn unpaginated(&self) -> Self {
+        let mut blocks: Vec<PlacedBlock> = Vec::with_capacity(self.blocks.len());
+        for block in &self.blocks {
+            if block.continues
+                && let PlacedKind::Paragraph { lines: rest } = &block.kind
+                && let Some(PlacedBlock {
+                    kind: PlacedKind::Paragraph { lines },
+                    ..
+                }) = blocks.last_mut()
+            {
+                lines.extend(rest.iter().cloned());
+            } else {
+                blocks.push(block.clone());
+            }
+        }
+        Self {
+            blocks,
+            ..self.clone()
+        }
+    }
 }
 
 /// Format a heading's display text without leading spaces when `number` is empty and with

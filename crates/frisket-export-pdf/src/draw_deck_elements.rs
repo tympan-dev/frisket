@@ -3,12 +3,15 @@
 use std::collections::BTreeMap;
 
 use frisket_model::deck::SlideElementKind;
+use frisket_model::layout::PlacedItem;
 use pdf_writer::{Content, Name, Ref};
 
-use crate::draw::{draw_placed_line, draw_text, hex_rgb, sub_to_pt};
-use crate::draw_blocks::draw_table;
-use crate::draw_tympan::{TympanVector, draw_tympan_vector, emit_rounded_rect_path};
+use crate::draw::{
+    draw_form, draw_placed_line, draw_text, emit_rounded_rect_path, hex_rgb, sub_to_pt,
+};
+use crate::draw_blocks::{draw_marker, draw_table};
 use crate::fonts::{FontEncoder, PdfFontSlot};
+use crate::picture::TympanVector;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_slide_element(
@@ -108,8 +111,10 @@ pub(crate) fn draw_slide_element(
             let cap_h = if caption.is_empty() { 0.0 } else { 18.0 };
             let img_h = (h - cap_h).max(1.0);
             let img_bot = bot_y + cap_h;
-            if let Some(vec_fig) = drawings.get(src) {
-                draw_tympan_vector(content, vec_fig, x0, img_bot, w, img_h);
+            if let Some(figure) = drawings.get(src)
+                && let Some((name, _)) = image_refs.get(src)
+            {
+                draw_form(content, name, figure, (x0, img_bot), (w, img_h));
             } else if let Some((im_name, _)) = image_refs.get(src) {
                 content.save_state();
                 content.transform([w, 0.0, 0.0, img_h, x0, img_bot]);
@@ -205,7 +210,7 @@ fn draw_text_slot(
     top_y: f32,
     sz: f32,
     paragraphs: &[Vec<frisket_model::layout::PlacedLine>],
-    bullets: &[Vec<frisket_model::layout::PlacedLine>],
+    bullets: &[PlacedItem],
     kit: &frisket_model::layout::KitSpec,
     enc: &FontEncoder<'_>,
     accent: (f32, f32, f32),
@@ -219,13 +224,12 @@ fn draw_text_slot(
         }
         y -= 6.0;
     }
-    for b in bullets {
-        let r = 1.9_f32;
-        content.set_fill_rgb(accent.0, accent.1, accent.2);
-        emit_rounded_rect_path(content, x0 + 2.0, y + sz * 0.34 - r, r * 2.0, r * 2.0, r);
-        content.fill_nonzero();
-        for line in b {
-            draw_placed_line(content, x0 + 14.0, y, sz, kit, line, enc);
+    let muted = hex_rgb(&kit.palette.muted_hex);
+    for item in bullets {
+        let x = x0 + 14.0 * f32::from(item.depth);
+        draw_marker(content, item, (x, y), sz, accent, muted, enc);
+        for line in &item.lines {
+            draw_placed_line(content, x + 14.0, y, sz, kit, line, enc);
             y -= lead;
         }
         y -= 4.0;
@@ -245,7 +249,7 @@ fn draw_card_element(
     title_lines: &[String],
     sz: f32,
     paragraphs: &[Vec<frisket_model::layout::PlacedLine>],
-    bullets: &[Vec<frisket_model::layout::PlacedLine>],
+    bullets: &[PlacedItem],
     kit: &frisket_model::layout::KitSpec,
     enc: &FontEncoder<'_>,
 ) {
@@ -314,13 +318,12 @@ fn draw_card_element(
         }
         y -= 4.0;
     }
-    for b in bullets {
-        let r = 1.7_f32;
-        content.set_fill_rgb(solid.0, solid.1, solid.2);
-        emit_rounded_rect_path(content, x0 + 15.0, y + sz * 0.34 - r, r * 2.0, r * 2.0, r);
-        content.fill_nonzero();
-        for line in b {
-            draw_placed_line(content, x0 + 26.0, y, sz, kit, line, enc);
+    let muted = hex_rgb(&kit.palette.muted_hex);
+    for item in bullets {
+        let x = x0 + 14.0 + 12.0 * f32::from(item.depth);
+        draw_marker(content, item, (x - 1.0, y), sz, solid, muted, enc);
+        for line in &item.lines {
+            draw_placed_line(content, x + 12.0, y, sz, kit, line, enc);
             y -= lead;
         }
         y -= 3.0;

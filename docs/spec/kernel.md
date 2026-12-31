@@ -25,10 +25,10 @@ the function and acts on the answer, which is the last column and is not proved.
 | `rect_in_bounds` | one rectangle inside another | documents, each block (`L001`) |
 | `vertical_gap_ok` | one rectangle ends above the next | documents, each block against the one before it on the page (`L002`) |
 | `pagination_keep_next_ok` | page numbers do not go back, and are equal under keep-with-next | documents (`L004`) |
-| `widow_orphan_ok` | two line counts reach two minimums | asked, but the answer is overridden: it decides nothing (`#48`) |
-| `line_fits_measure` | `0 <= width <= measure` | body paragraphs (`L001`) and code lines (`L007`); not list items, callouts, table cells or slide text |
+| `widow_orphan_ok` | two line counts reach two minimums | where a paragraph is split between columns and pages: two lines stay and two follow |
+| `line_fits_measure` | `0 <= width <= measure` | body paragraphs and list items (`L001`) and code lines (`L007`); not callouts, table cells or slide text |
 | `dpi_ok`, `figure_no_upscale_ok`, `figure_aspect_ok`, `figure_slot_fit_ok` | resolution, scale, aspect and slot arithmetic | raster figures (`F002`, `F003`) |
-| `figure_parity_ok` | `placed = scene * 38,100` | only the room held by `scene_width` |
+| `figure_parity_ok` | `placed = scene * 38,100` | not asked |
 | `figure_grid_fit_ok` | 2 to 4 cells and their gutters fit the measure | figure grids |
 | `ooxml_emu_exact_ok`, `ooxml_twip_ok` | a sub-unit value matches an EMU or twip value | not asked |
 | `slide_slot_fits` | a width and height fit a rectangle | slide text, tables and cards (`L010`) |
@@ -64,7 +64,9 @@ locked persisted JSON schemas (`Report`, `PatchBundle`, `LiveSnapshot`): `script
 
 `cargo test --workspace --locked`: refusals and their places, every guide example checked and
 rendered to the same bytes twice, formatting a second time changing nothing on those examples,
-Tympan figures embedded as vector paths, two-column, citation and Typst output, reconcile against
+Tympan figures embedded as vector paths, every mark of each gallery figure on a PDF page compared
+with Tympan's SVG, the type size of placed figures (`F006`, decided by Tympan's proved
+`print_size_holds`), the advances of prose and table runs in a PDF against their measured widths, two-column, citation and Typst output, reconcile against
 snapshots with comments, and the clipboard HTML and Apps Script bundles.
 
 ## Neither proved nor tested

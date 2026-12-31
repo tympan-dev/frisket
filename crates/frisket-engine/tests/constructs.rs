@@ -24,7 +24,7 @@ fn words(placed: &PlacedDoc) -> String {
             }
             PlacedKind::Callout { title, .. } => out.push_str(&format!("{title}\n")),
             PlacedKind::List { items, .. } => {
-                for line in items.iter().flatten() {
+                for line in items.iter().flat_map(|item| &item.lines) {
                     out.push_str(&line.text);
                     out.push('\n');
                 }

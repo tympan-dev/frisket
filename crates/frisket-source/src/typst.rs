@@ -178,12 +178,14 @@ fn emit_block(block: &Block, out: &mut String) {
             rows,
             ..
         } => emit_table(id.as_deref(), caption.as_deref(), headers, rows, out),
-        BlockKind::List { ordered, items } => {
-            let marker = if *ordered { "+" } else { "-" };
+        BlockKind::List { items, .. } => {
             for item in items {
-                out.push_str(marker);
+                for _ in 0..item.depth {
+                    out.push_str("  ");
+                }
+                out.push(if item.ordered { '+' } else { '-' });
                 out.push(' ');
-                emit_inlines(item, out);
+                emit_inlines(&item.inlines, out);
                 out.push('\n');
             }
         }

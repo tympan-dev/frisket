@@ -12,8 +12,7 @@ use crate::attrs::{
     err, ordered_prefix_len, parse_fence_header, span_from, split_trailing_id, starts_with_raw_html,
 };
 use crate::blocks::{
-    is_pipe_table_start, parse_bullet_list, parse_directive, parse_ordered_list, parse_paragraph,
-    parse_pipe_table,
+    is_pipe_table_start, parse_directive, parse_list, parse_paragraph, parse_pipe_table,
 };
 use crate::frontmatter::parse_frontmatter;
 use crate::inline::parse_inlines;
@@ -217,10 +216,10 @@ fn parse_next_block(
         return Some(parse_pipe_table(lines, pos, diags));
     }
     if line.text.starts_with("- ") {
-        return Some(parse_bullet_list(lines, pos, diags));
+        return Some(parse_list(lines, pos, false, diags));
     }
     if ordered_prefix_len(line.text).is_some() {
-        return Some(parse_ordered_list(lines, pos, diags));
+        return Some(parse_list(lines, pos, true, diags));
     }
     Some(parse_paragraph(lines, pos, stop_on_close_dir, diags))
 }

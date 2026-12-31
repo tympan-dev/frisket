@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 
 use frisket_export_pdf::TympanVector;
 use frisket_model::diag::{Diagnostic, Severity};
-use frisket_model::layout::AssetMap;
+use frisket_model::layout::{AssetMap, FigureType};
 use tympan_engine::{Bare, Options, Want, run, run_drawing};
 use tympan_model::chart::NoData;
+use tympan_model::drawing::{Drawing, OpKind};
 
 /// Compiled Tympan figures for one document run.
 pub(crate) struct CompiledTympan {
@@ -53,12 +54,12 @@ pub(crate) fn compile_figure(
     toml_bytes: &[u8],
     scale: u32,
 ) -> Result<(), Vec<String>> {
-    let vec_opts = Options {
+    let svg_opts = Options {
         theme: &compiled.theme,
-        want: Want::ReportOnly,
+        want: Want::Svg,
         geometry: false,
     };
-    let (outcome, checked) = run_drawing(name, toml_bytes, None, &NoData, &vec_opts);
+    let (outcome, checked) = run_drawing(name, toml_bytes, None, &NoData, &svg_opts);
     if !outcome.report.ok() {
         let mut why: Vec<String> = outcome
             .report
@@ -73,6 +74,19 @@ pub(crate) fn compile_figure(
         }
         return Err(why);
     }
+    if let (Some(cd), Some(svg)) = (checked, outcome.artifact) {
+        let vector = TympanVector::read(&svg, &cd.drawing, &cd.kit)
+            .map_err(|why| vec![format!("cannot be drawn in PDF: {why}")])?;
+        compiled.vectors.insert(name.to_owned(), vector);
+        if let Some(smallest_em) = smallest_type(&cd.drawing) {
+            let canvas = cd.drawing.width;
+            let size = FigureType {
+                canvas,
+                smallest_em,
+            };
+            compiled.assets.figure_types.insert(name.to_owned(), size);
+        }
+    }
     let png_opts = Options {
         theme: &compiled.theme,
         want: Want::Bare(Bare::Png {
@@ -82,18 +96,21 @@ pub(crate) fn compile_figure(
         }),
         geometry: false,
     };
-    let png = run(name, toml_bytes, None, &png_opts).artifact;
-    if let Some(cd) = checked {
-        compiled.vectors.insert(
-            name.to_owned(),
-            TympanVector {
-                drawing: cd.drawing,
-                kit: cd.kit,
-            },
-        );
-    }
-    if let Some(png) = png {
+    if let Some(png) = run(name, toml_bytes, None, &png_opts).artifact {
         compiled.assets.pngs.insert(name.to_owned(), png);
     }
     Ok(())
+}
+
+/// The smallest text, a line counting at the size it is set in and not at that of its scripts, as
+/// Tympan counts it.
+fn smallest_type(drawing: &Drawing) -> Option<i32> {
+    drawing
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Glyphs { line, .. } => Some(line.em),
+            _ => None,
+        })
+        .min()
 }

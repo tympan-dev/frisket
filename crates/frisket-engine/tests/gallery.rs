@@ -2,7 +2,8 @@ use std::fs;
 use std::path::Path;
 
 use frisket_engine::{
-    render_source_docx_with_assets, render_source_html, render_source_pdf_with_assets,
+    collect_asset_paths, render_source_docx_with_assets, render_source_html_with_assets,
+    render_source_pdf_with_assets,
 };
 use frisket_model::layout::{AssetMap, FigureFrame, PlacedKind};
 
@@ -33,9 +34,14 @@ fn all_five_gallery_docs_compile_to_deterministic_pdf_and_html() {
     for name in expected {
         let path = gallery_dir.join(name);
         let src = fs::read_to_string(&path).expect("read gallery doc");
+        let mut assets = AssetMap::default();
+        for file in collect_asset_paths(&src) {
+            let bytes = fs::read(gallery_dir.join(&file)).expect("read gallery figure");
+            assets.tympan_sources.insert(file, bytes);
+        }
 
-        let (pdf1, rep1) = render_source_pdf_with_assets(&src, &AssetMap::default());
-        let (pdf2, _) = render_source_pdf_with_assets(&src, &AssetMap::default());
+        let (pdf1, rep1) = render_source_pdf_with_assets(&src, &assets);
+        let (pdf2, _) = render_source_pdf_with_assets(&src, &assets);
         assert!(rep1.ok, "{name} failed check: {:#?}", rep1.diagnostics);
         assert!(rep1.pages >= 1);
 
@@ -55,14 +61,14 @@ fn all_five_gallery_docs_compile_to_deterministic_pdf_and_html() {
             "{name}: PDF must be deterministic"
         );
 
-        let (html, rep_h) = render_source_html(&src);
+        let (html, rep_h) = render_source_html_with_assets(&src, &assets);
         assert!(rep_h.ok);
         let html = html.expect("html");
         assert!(html.contains("<!doctype html>"));
         assert!(html.contains("copyHunk"));
 
-        let (docx1, rep_d) = render_source_docx_with_assets(&src, &AssetMap::default());
-        let (docx2, _) = render_source_docx_with_assets(&src, &AssetMap::default());
+        let (docx1, rep_d) = render_source_docx_with_assets(&src, &assets);
+        let (docx2, _) = render_source_docx_with_assets(&src, &assets);
         assert!(rep_d.ok);
         let docx1 = docx1.expect("docx");
         assert!(

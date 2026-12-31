@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use frisket_model::deck::{PlacedSlideElement, SlideElementKind};
 use frisket_model::diag::{Diagnostic, Severity};
-use frisket_model::layout::{AssetMap, KitSpec, PlacedLine, PlacedRow, RunStyle};
+use frisket_model::layout::{AssetMap, KitSpec, PlacedItem, PlacedLine, PlacedRow, RunStyle};
 use frisket_model::patch::{
     EncodedBlob, LiveSlideElement, SlideImageOp, SlidePatchOp, SlidePatchOpV2, SlideRunStyle,
 };
@@ -250,7 +250,7 @@ fn build_rich_slot(
     metric: Option<&str>,
     title_lines: &[String],
     paragraphs: &[Vec<PlacedLine>],
-    bullets: &[Vec<PlacedLine>],
+    bullets: &[PlacedItem],
     kit: &KitSpec,
     body_size_sub: i32,
 ) -> (String, Vec<SlideRunStyle>) {
@@ -306,13 +306,14 @@ fn build_rich_slot(
         let (txt, pr) = slide_lines_runs(p, kit, false, body_sz);
         push_part(txt, pr);
     }
-    for b in bullets {
-        let (txt, mut pr) = slide_lines_runs(b, kit, false, body_sz);
+    for item in bullets {
+        let (txt, mut pr) = slide_lines_runs(&item.lines, kit, false, body_sz);
+        let lead = format!("{}{} ", "  ".repeat(usize::from(item.depth)), item.marker());
         for r in &mut pr {
-            r.start = r.start.saturating_add(2);
-            r.end = r.end.saturating_add(2);
+            r.start = r.start.saturating_add(utf16_len(&lead));
+            r.end = r.end.saturating_add(utf16_len(&lead));
         }
-        push_part(format!("• {txt}"), pr);
+        push_part(format!("{lead}{txt}"), pr);
     }
     (parts.join("\n"), runs)
 }

@@ -6,15 +6,18 @@ use frisket_kernel::typeset::Rect;
 use frisket_model::ast::{AttrValue, Block, BlockKind, ContainerKind, LeafKind};
 use frisket_model::deck::{PlacedSlideElement, SlideElementKind};
 use frisket_model::diag::{Diagnostic, Severity};
-use frisket_model::layout::{AssetMap, FigureFrame, KitSpec, PlacedLine};
+use frisket_model::layout::{AssetMap, FigureFrame, KitSpec, PlacedItem, PlacedLine};
 use frisket_model::span::{BoxRect, Span};
 
-use crate::assets::{inspect_png, place_png_in_slot};
+use crate::assets::{inspect_png, place_png_in_slot, require_file};
+use crate::blocks::prose;
 use crate::knuth_plass::break_paragraph;
+use crate::list::{Indent, set_items};
 use crate::measure::Measurer;
 use crate::microtype::typeset_prose;
 use crate::refs::{RefLabels, inlines_to_runs};
 use crate::table::solve_and_place_table;
+use crate::type_size::{Medium, judge};
 
 pub(crate) fn place_hero_slide(
     slide_id: &str,
@@ -177,7 +180,6 @@ pub(crate) fn place_figure_slide(
     blocks: &[&Block],
     area: Rect,
     assets: &AssetMap,
-    span: Span,
     elements: &mut Vec<PlacedSlideElement>,
     diags: &mut Vec<Diagnostic>,
 ) {
@@ -193,7 +195,7 @@ pub(crate) fn place_figure_slide(
                 attrs,
                 area,
                 assets,
-                span,
+                b.span,
                 elements,
                 diags,
             );
@@ -222,7 +224,7 @@ fn place_generic_slot(
             ..
         } = &b.kind
         {
-            return place_figure_in_rect(object_id, attrs, rect, assets, span, elements, diags);
+            return place_figure_in_rect(object_id, attrs, rect, assets, b.span, elements, diags);
         }
         if let BlockKind::PipeTable {
             headers,
@@ -308,13 +310,15 @@ fn place_figure_in_rect(
     };
     let scale = match attrs.get("scale") {
         Some(AttrValue::Int(n)) => (*n).clamp(1, 4) as i32,
-        _ if assets.tympan_sources.contains_key(&src) => 3,
+        // A drawing may be shown half as large again as its own size, to be read across a room.
+        _ if assets.tympan_sources.contains_key(&src) => 2,
         _ => 2,
     };
     let req_frame = match attrs.get("frame") {
         Some(AttrValue::Str(s) | AttrValue::Ident(s)) => Some(s.as_str()),
         _ => None,
     };
+    require_file(&src, assets, span, diags);
     let cap_h = if caption.is_empty() { 0 } else { pt_to_sub(18) };
     let avail_w = (rect.x1 - rect.x0).max(1);
     let avail_h = (rect.y1 - rect.y0).saturating_sub(cap_h).max(1);
@@ -324,6 +328,7 @@ fn place_figure_in_rect(
     {
         let (fit_w, fit_h, fr) =
             place_png_in_slot(m, scale, req_frame, avail_w, avail_h, Some(span), diags);
+        judge(&src, assets, fit_w, Medium::Slide, span, diags);
         let total_h = fit_h.saturating_add(cap_h);
         let fx0 = rect.x0.saturating_add((avail_w.saturating_sub(fit_w)) / 2);
         let fy0 = rect
@@ -360,7 +365,7 @@ pub(crate) fn measure_slot_text(
     kit: &KitSpec,
     refs: &RefLabels,
     measurer: &Measurer<'_>,
-) -> (Vec<Vec<PlacedLine>>, Vec<Vec<PlacedLine>>, i32) {
+) -> (Vec<Vec<PlacedLine>>, Vec<PlacedItem>, i32) {
     let leading = size_sub.saturating_mul(14) / 10;
     let mut paras = Vec::new();
     let mut bullets = Vec::new();
@@ -369,22 +374,26 @@ pub(crate) fn measure_slot_text(
         match &b.kind {
             BlockKind::Paragraph { inlines } => {
                 let runs = inlines_to_runs(inlines, refs);
-                let (lines, _) = break_paragraph(&runs, measure, size_sub, kit, measurer);
+                let (lines, _) = break_paragraph(&runs, measure, prose(size_sub, kit, measurer));
                 h = h.saturating_add(
                     leading.saturating_mul(lines.len().max(1) as i32) + pt_to_sub(6),
                 );
                 paras.push(lines);
             }
             BlockKind::List { items, .. } => {
-                let item_w = measure.saturating_sub(pt_to_sub(14)).max(pt_to_sub(60));
-                for item in items {
-                    let runs = inlines_to_runs(item, refs);
-                    let (lines, _) = break_paragraph(&runs, item_w, size_sub, kit, measurer);
+                let indent = Indent {
+                    marker: pt_to_sub(14),
+                    level: pt_to_sub(14),
+                };
+                let measure = measure.max(pt_to_sub(74));
+                let set = prose(size_sub, kit, measurer);
+                let (placed, _) = set_items(items, measure, indent, refs, set);
+                for item in &placed {
                     h = h.saturating_add(
-                        leading.saturating_mul(lines.len().max(1) as i32) + pt_to_sub(4),
+                        leading.saturating_mul(item.lines.len().max(1) as i32) + pt_to_sub(4),
                     );
-                    bullets.push(lines);
                 }
+                bullets.extend(placed);
             }
             _ => {}
         }

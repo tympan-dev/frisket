@@ -8,7 +8,7 @@ take an id (headings and `$$` take `{#id}`).
 | --- | --- | --- |
 | `callout`, `decision`, `proof` | `title`, `role` | paragraphs |
 | `theorem`, `lemma` | `title`, `role`; takes an id | paragraphs |
-| `figure`, `asset` | `src`, `caption`, `scale` 1–4, `frame` `none`/`hairline`/`mat`, `scene_width`, `scene_height` | nothing: one line |
+| `figure`, `asset` | `src`, `caption`, `scale` 1–4, `frame` `none`/`hairline`/`mat` | nothing: one line |
 | `figure-grid` | `caption`; takes an id | 1 to 4 figures |
 | `table` | `caption`; takes an id | one pipe table |
 | `divider` | none | nothing |
@@ -88,8 +88,9 @@ See @tbl:pots and @sec:law.
 ## Figures
 
 `src` names a Tympan figure (`.toml`) or a PNG, beside the document. `scale` is the PNG's pixels per
-unit (at least 144 dpi as placed); `frame` borders it. `scene_width` and `scene_height` (in units of
-1/96 inch) hold the room of a picture that is not there yet.
+unit (at least 144 dpi as placed); `frame` borders it. A file that is not there is an error (`F005`).
+Type a figure would set under 6 pt on a page, or 10.5 pt on a slide, is an error (`F006`): give
+the figure more width or draw it with fewer things across.
 
 ````frisket
 +++
@@ -98,11 +99,11 @@ title = "Harbour pictures"
 
 # Pictures
 
-@fig:screen, @fig:later and @fig:pair.
+@fig:screen, @fig:closeup and @fig:pair.
 
-::: figure screen { src = "screens/queue.png", caption = "The queue screen", scale = 2, frame = hairline, scene_width = 400, scene_height = 200 }
+::: figure screen { src = "screens/queue.png", caption = "The queue screen", scale = 2, frame = hairline }
 
-::: asset later { src = "screens/later.png", caption = "Still to be drawn", scene_width = 400, scene_height = 120, scale = 1, frame = none }
+::: asset closeup { src = "screens/queue.png", caption = "The same screen", scale = 2, frame = none }
 
 ::: figure-grid pair { caption = "Before and after" }
 

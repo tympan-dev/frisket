@@ -10,7 +10,9 @@ pub mod guide;
 mod place;
 pub mod reconcile;
 mod tympan_bridge;
+mod web_fonts;
 
+use crate::web_fonts::with_fonts;
 use frisket_export_docx::render_docx;
 use frisket_export_gdocs::encode_patch_bundle;
 use frisket_export_html::{render_html_with_assets, render_html_workbench_with_assets};
@@ -208,7 +210,7 @@ fn check_block_roles(src: &str, block: &Block, kit: &KitSpec, diags: &mut Vec<Di
         }
         BlockKind::List { items, .. } => {
             for item in items {
-                check_inline_roles(src, item, kit, block.span, diags);
+                check_inline_roles(src, &item.inlines, kit, block.span, diags);
             }
         }
         _ => {}
@@ -283,9 +285,10 @@ pub fn render_source_html(src: &str) -> (Option<String>, Report) {
 #[must_use]
 pub fn render_source_html_with_assets(src: &str, assets: &AssetMap) -> (Option<String>, Report) {
     let (placed, report, compiled) = evaluate_with_tympan(src, assets);
-    let html = placed
-        .as_ref()
-        .map(|doc| render_html_with_assets(doc, &compiled.assets));
+    let html = placed.as_ref().map(|doc| {
+        let html = render_html_with_assets(&doc.unpaginated(), &compiled.assets);
+        with_fonts(&html, &doc.kit)
+    });
     (html, report)
 }
 
@@ -301,12 +304,19 @@ pub fn render_source_html_workbench(
     let (before_placed, _) = check_source_with_assets(before_src, assets);
     let (after_placed, report) = check_against_before(before_name, before_src, after_src, assets);
     let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
-    let html = after_placed.as_ref().map(|after| {
+    let before_placed = before_placed.map(|doc| doc.unpaginated());
+    let html = after_placed.map(|doc| doc.unpaginated()).map(|after| {
         let changed = before_placed
             .as_ref()
-            .map(|before| changed_block_indices(before, after))
+            .map(|before| changed_block_indices(before, &after))
             .unwrap_or_default();
-        render_html_workbench_with_assets(after, &compiled.assets, &changed, Some(before_name))
+        let html = render_html_workbench_with_assets(
+            &after,
+            &compiled.assets,
+            &changed,
+            Some(before_name),
+        );
+        with_fonts(&html, &after.kit)
     });
     (html, report)
 }
@@ -335,7 +345,7 @@ pub fn render_source_docx_with_assets(src: &str, assets: &AssetMap) -> (Option<V
     let (placed, report, compiled) = evaluate_with_tympan(src, assets);
     let docx = placed
         .as_ref()
-        .map(|doc| render_docx(doc, &compiled.assets));
+        .map(|doc| render_docx(&doc.unpaginated(), &compiled.assets));
     (docx, report)
 }
 

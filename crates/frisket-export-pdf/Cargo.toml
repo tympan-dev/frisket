@@ -16,6 +16,5 @@ pdf-writer = { workspace = true }
 png = { workspace = true }
 skrifa = { workspace = true }
 subsetter = { workspace = true }
-tympan-kernel = { workspace = true }
 tympan-model = { workspace = true }
 tympan-text = { workspace = true }

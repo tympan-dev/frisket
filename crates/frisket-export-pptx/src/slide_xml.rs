@@ -6,7 +6,7 @@ use frisket_kernel::{SUB_PER_PT, pt_to_sub};
 use frisket_model::deck::{
     PlacedDeck, PlacedSlide, PlacedSlideElement, SlideElementKind, SlideTemplate,
 };
-use frisket_model::layout::{KitSpec, PlacedLine};
+use frisket_model::layout::{KitSpec, PlacedItem, PlacedLine};
 
 use crate::shapes::{
     RichPara, pic_shape, rect_shape, rich_lines_text_box, rich_text_box, table_frame, text_box,
@@ -381,7 +381,7 @@ fn emit_card(
     title_lines: &[String],
     body_size_sub: i32,
     paragraphs: &[Vec<PlacedLine>],
-    bullets: &[Vec<PlacedLine>],
+    bullets: &[PlacedItem],
     kit: &KitSpec,
     next_id: &mut u32,
     body: &mut String,

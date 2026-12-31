@@ -11,3 +11,4 @@ publish.workspace = true
 [dependencies]
 frisket-kernel = { workspace = true }
 frisket-model = { workspace = true }
+skrifa = { workspace = true }

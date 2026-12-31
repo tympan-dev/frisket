@@ -1,7 +1,7 @@
 //! The blocks a document is laid out from: its own, with a caption line above each named table and
 //! the list of cited sources at the end.
 
-use frisket_model::ast::{Block, BlockKind, Document, Inline};
+use frisket_model::ast::{Block, BlockKind, Document, Inline, ListItem};
 use frisket_model::span::Span;
 
 /// One block to lay out.
@@ -75,7 +75,11 @@ fn references(doc: &Document, out: &mut Vec<Laid>) {
         .frontmatter
         .cite
         .values()
-        .map(|entry| vec![Inline::Text(entry.clone())])
+        .map(|entry| ListItem {
+            depth: 0,
+            ordered: true,
+            inlines: vec![Inline::Text(entry.clone())],
+        })
         .collect();
     let kind = BlockKind::List {
         ordered: true,

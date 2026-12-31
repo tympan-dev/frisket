@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use frisket_model::ast::{
-    AttrValue, Block, BlockKind, ContainerKind, Document, Inline, LeafKind, PageSize, RefNamespace,
-    TableAlign,
+    AttrValue, Block, BlockKind, ContainerKind, Document, Inline, LeafKind, ListItem, PageSize,
+    RefNamespace, TableAlign,
 };
 
 /// Render a [`Document`] into canonical Frisket Mark text.
@@ -108,7 +108,7 @@ fn fmt_block(block: &Block, out: &mut String) {
                 out.push_str(":::\n");
             }
         }
-        BlockKind::List { ordered, items } => fmt_list(*ordered, items, out),
+        BlockKind::List { items, .. } => fmt_list(items, out),
     }
 }
 
@@ -252,14 +252,22 @@ fn fmt_pipe_table(
     }
 }
 
-fn fmt_list(ordered: bool, items: &[Vec<Inline>], out: &mut String) {
-    for (idx, item) in items.iter().enumerate() {
-        if ordered {
-            out.push_str(&format!("{}. ", idx + 1));
+fn fmt_list(items: &[ListItem], out: &mut String) {
+    // The number reached in each open list.
+    let mut numbers: Vec<u32> = Vec::new();
+    for item in items {
+        let depth = usize::from(item.depth);
+        numbers.resize(depth + 1, 0);
+        numbers[depth] += 1;
+        for _ in 0..depth {
+            out.push_str("  ");
+        }
+        if item.ordered {
+            out.push_str(&format!("{}. ", numbers[depth]));
         } else {
             out.push_str("- ");
         }
-        fmt_inlines(item, out);
+        fmt_inlines(&item.inlines, out);
         out.push('\n');
     }
 }

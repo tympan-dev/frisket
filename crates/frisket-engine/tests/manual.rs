@@ -173,7 +173,7 @@ impl Used {
             }
             BlockKind::List { items, .. } => {
                 for item in items {
-                    self.inlines(item);
+                    self.inlines(&item.inlines);
                 }
             }
             BlockKind::MathBlock { .. } => self.add("$$", std::iter::empty()),

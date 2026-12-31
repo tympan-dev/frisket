@@ -68,7 +68,7 @@ to = "chart"
 `**bold**`, `*italic*`, `` `code` ``, `[words](https://example.org)`, `~` (a space that
 does not break), `\*` (a literal mark). `$x^2$` inside a line is kept as written, in the
 code face; a `$$` block is typeset. `# `, `## `, `### ` head sections; `- ` and `1. ` make
-lists; `| a | b |` with a `| --- |` row makes a table. A literal `[` is written `\[`.
+lists, and an item indented two spaces more nests under the one above; `| a | b |` with a `| --- |` row makes a table. A literal `[` is written `\[`.
 
 References are `@sec:id`, `@fig:id`, `@tbl:id`, `@eq:id`, `@thm:id` and `@cite:key`. A section
 reference reads "Section 2" where headings are numbered and the heading's title where they are not.

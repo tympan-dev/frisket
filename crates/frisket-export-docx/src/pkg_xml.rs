@@ -146,29 +146,52 @@ pub(crate) fn styles_xml(kit: &KitSpec) -> String {
     )
 }
 
+/// Nine levels of bullets and of decimal numbers, and a numbering for each numbered list.
 #[must_use]
-pub(crate) fn numbering_xml(kit: &KitSpec) -> String {
+pub(crate) fn numbering_xml(kit: &KitSpec, numbered_lists: u32) -> String {
     let body_font = escape_xml(&kit.fonts.body);
+    let level = |depth: u32, format: &str, text: &str| {
+        let left = 540 + 360 * depth;
+        format!(
+            "<w:lvl w:ilvl=\"{depth}\"><w:start w:val=\"1\"/><w:numFmt w:val=\"{format}\"/>\
+             <w:lvlText w:val=\"{text}\"/><w:lvlJc w:val=\"left\"/>\
+             <w:pPr><w:ind w:left=\"{left}\" w:hanging=\"270\"/></w:pPr>\
+             <w:rPr><w:rFonts w:ascii=\"{body_font}\" w:hAnsi=\"{body_font}\" w:cs=\"{body_font}\"/></w:rPr></w:lvl>\n"
+        )
+    };
+    let bullets: String = (0..9)
+        .map(|d| {
+            let mark = match d {
+                0 => "&#x2022;",
+                1 => "&#x25E6;",
+                _ => "&#x2013;",
+            };
+            level(d, "bullet", mark)
+        })
+        .collect();
+    let decimals: String = (0..9)
+        .map(|d| level(d, "decimal", &format!("%{}.", d + 1)))
+        .collect();
+    let instances: String = (0..numbered_lists)
+        .map(|i| {
+            let restarts: String = (0..9)
+                .map(|d| {
+                    format!(
+                        "<w:lvlOverride w:ilvl=\"{d}\"><w:startOverride w:val=\"1\"/></w:lvlOverride>"
+                    )
+                })
+                .collect();
+            format!(
+                "<w:num w:numId=\"{}\"><w:abstractNumId w:val=\"1\"/>{restarts}</w:num>\n",
+                i + 2
+            )
+        })
+        .collect();
     format!(
         "{XML_DECL}<w:numbering xmlns:w=\"{W_NS}\">\n\
-         \x20 <w:abstractNum w:abstractNumId=\"0\">\n\
-         \x20   <w:lvl w:ilvl=\"0\">\n\
-         \x20     <w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"&#x2022;\"/>\n\
-         \x20     <w:lvlJc w:val=\"left\"/>\n\
-         \x20     <w:pPr><w:ind w:left=\"540\" w:hanging=\"270\"/></w:pPr>\n\
-         \x20     <w:rPr><w:rFonts w:ascii=\"{body_font}\" w:hAnsi=\"{body_font}\" w:cs=\"{body_font}\"/></w:rPr>\n\
-         \x20   </w:lvl>\n\
-         \x20 </w:abstractNum>\n\
-         \x20 <w:abstractNum w:abstractNumId=\"1\">\n\
-         \x20   <w:lvl w:ilvl=\"0\">\n\
-         \x20     <w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/>\n\
-         \x20     <w:lvlJc w:val=\"left\"/>\n\
-         \x20     <w:pPr><w:ind w:left=\"540\" w:hanging=\"270\"/></w:pPr>\n\
-         \x20     <w:rPr><w:rFonts w:ascii=\"{body_font}\" w:hAnsi=\"{body_font}\" w:cs=\"{body_font}\"/></w:rPr>\n\
-         \x20   </w:lvl>\n\
-         \x20 </w:abstractNum>\n\
-         \x20 <w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>\n\
-         \x20 <w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/></w:num>\n\
-         </w:numbering>\n"
+         <w:abstractNum w:abstractNumId=\"0\">{bullets}</w:abstractNum>\n\
+         <w:abstractNum w:abstractNumId=\"1\">{decimals}</w:abstractNum>\n\
+         <w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>\n\
+         {instances}</w:numbering>\n"
     )
 }

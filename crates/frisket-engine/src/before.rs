@@ -19,9 +19,9 @@ pub fn check_against_before(
 
     let changes = build_structural_changes(
         before_name,
-        before_placed.as_ref(),
+        before_placed.map(|doc| doc.unpaginated()).as_ref(),
         &before_report,
-        after_placed.as_ref(),
+        after_placed.as_ref().map(PlacedDoc::unpaginated).as_ref(),
         &after_report,
     );
     after_report.changes = Some(changes);
@@ -201,7 +201,8 @@ fn block_fingerprint(block: &PlacedBlock) -> String {
         PlacedKind::List { ordered, items } => {
             let mut s = format!("L:{ordered}|");
             for item in items {
-                for l in item {
+                s.push_str(&format!("{}{} ", item.depth, item.marker()));
+                for l in &item.lines {
                     s.push_str(&l.text);
                 }
                 s.push(';');

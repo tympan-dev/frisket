@@ -11,16 +11,17 @@ mod deck_cards;
 mod deck_parts;
 mod deck_slots;
 mod expand;
+mod flow;
 pub mod knuth_plass;
+mod list;
 mod math;
 pub mod measure;
 pub mod microtype;
 mod refs;
 mod table;
+mod type_size;
 
-use frisket_kernel::typeset::{
-    Rect, pagination_keep_next_ok, rect_in_bounds, vertical_gap_ok, widow_orphan_ok,
-};
+use frisket_kernel::typeset::Rect;
 use frisket_kernel::{SUB_PER_PT, pt_to_sub};
 use frisket_model::ast::Document;
 use frisket_model::diag::{Diagnostic, ReadingPage, Severity};
@@ -32,6 +33,7 @@ pub use math::{FORMULA_SCALE, FormulaRequest, formula_requests};
 
 use crate::blocks::{Counters, measure_block};
 use crate::expand::expand;
+use crate::flow::Flow;
 use crate::measure::{FontBundle, Measurer};
 use crate::microtype::typeset_prose;
 use crate::refs::{RefLabels, sections_numbered};
@@ -66,24 +68,13 @@ pub fn layout_document(
 
     let refs = RefLabels::build(doc);
     let page_bounds: Rect = kit.content_rect().into();
-    let two_col = doc.frontmatter.columns == Some(2);
-    let col_gutter = pt_to_sub(18);
-    let col_w = if two_col {
-        ((page_bounds.x1 - page_bounds.x0) - col_gutter) / 2
-    } else {
-        page_bounds.x1 - page_bounds.x0
-    };
-    let mut page: u32 = 1;
-    let mut col: u8 = 0;
-    let mut cursor_y: i32 = page_bounds.y0;
-    let mut placed: Vec<PlacedBlock> = Vec::new();
+    let mut flow = Flow::new(page_bounds, doc.frontmatter.columns == Some(2));
 
-    if let Some((banner, next_y)) = place_title_banner(doc, page_bounds, page, cursor_y, &measurer)
+    if let Some((banner, next_y)) =
+        place_title_banner(doc, page_bounds, flow.page(), page_bounds.y0, &measurer)
     {
-        placed.push(banner);
-        cursor_y = next_y;
+        flow.place_banner(banner, next_y);
     }
-    let page1_top_y = cursor_y;
 
     let numbered = sections_numbered(doc);
     let mut counters = Counters {
@@ -94,10 +85,9 @@ pub fn layout_document(
     for (idx, item) in laid.iter().enumerate() {
         let block = &item.block;
         counters.numbered = numbered && !item.unnumbered;
-        let active_bounds = column_bounds(page_bounds, col, col_w, col_gutter, two_col);
-        let mut mb = measure_block(
+        let mut measured = measure_block(
             block,
-            active_bounds,
+            flow.column(),
             kit,
             &refs,
             &mut counters,
@@ -105,59 +95,10 @@ pub fn layout_document(
             assets,
             &mut diags,
         );
-        mb.keep_with_next |= item.keep_with_next;
-        let prev_page = page;
-        advance_cursor_for_block(
-            &mb,
-            idx + 1 < laid.len(),
-            active_bounds,
-            kit,
-            &mut page,
-            &mut cursor_y,
-        );
-        if two_col && page > prev_page && col == 0 {
-            // Move into right column of the same page before starting a new page.
-            page = prev_page;
-            col = 1;
-            cursor_y = if page == 1 {
-                page1_top_y
-            } else {
-                page_bounds.y0
-            };
-        } else if two_col && page > prev_page {
-            col = 0;
-        }
-        let col_bounds = column_bounds(page_bounds, col, col_w, col_gutter, two_col);
-
-        let rect = Rect {
-            x0: col_bounds.x0,
-            y0: cursor_y,
-            x1: col_bounds.x1,
-            y1: cursor_y.saturating_add(mb.height),
-        };
-        if !two_col {
-            validate_placed_rect(&placed, page, rect, block.span, col_bounds, &mut diags);
-        }
-
-        if let PlacedKind::Figure { img_rect, .. } = &mut mb.kind {
-            let h = img_rect.y1 - img_rect.y0;
-            img_rect.y0 = rect.y0;
-            img_rect.y1 = rect.y0.saturating_add(h);
-        } else if let PlacedKind::FigureGrid { items, .. } = &mut mb.kind {
-            for item in items {
-                item.img_rect.y0 = rect.y0.saturating_add(item.img_rect.y0);
-                item.img_rect.y1 = rect.y0.saturating_add(item.img_rect.y1);
-            }
-        }
-
-        placed.push(PlacedBlock {
-            page,
-            rect: BoxRect::from(rect),
-            keep_with_next: mb.keep_with_next,
-            kind: mb.kind,
-        });
-        cursor_y = rect.y1.saturating_add(mb.space_after);
+        measured.keep_with_next |= item.keep_with_next;
+        flow.place(measured, block.span, idx + 1 < laid.len(), kit, &mut diags);
     }
+    let (placed, page) = flow.finish();
 
     let reading = build_reading(&placed, page, page_bounds);
     let placed_doc = PlacedDoc {
@@ -168,23 +109,6 @@ pub fn layout_document(
         blocks: placed,
     };
     (placed_doc, reading, diags)
-}
-
-fn column_bounds(page: Rect, col: u8, col_w: i32, gutter: i32, two_col: bool) -> Rect {
-    if !two_col {
-        return page;
-    }
-    let x0 = if col == 0 {
-        page.x0
-    } else {
-        page.x0.saturating_add(col_w).saturating_add(gutter)
-    };
-    Rect {
-        x0,
-        y0: page.y0,
-        x1: x0.saturating_add(col_w),
-        y1: page.y1,
-    }
 }
 
 fn kind_eyebrow(kind: Option<&str>) -> Option<String> {
@@ -251,6 +175,7 @@ fn place_title_banner(
         page,
         rect: BoxRect::from(rect),
         keep_with_next: false,
+        continues: false,
         kind: PlacedKind::TitleBanner {
             eyebrow,
             title: title_lines.join("\n"),
@@ -259,83 +184,6 @@ fn place_title_banner(
         },
     };
     Some((block, rect.y1.saturating_add(pt_to_sub(18))))
-}
-
-fn advance_cursor_for_block(
-    mb: &crate::blocks::MeasuredBlock,
-    has_next: bool,
-    bounds: Rect,
-    kit: &KitSpec,
-    page: &mut u32,
-    cursor_y: &mut i32,
-) {
-    let top_gap = if *cursor_y > bounds.y0 {
-        mb.space_before
-    } else {
-        0
-    };
-    let lookahead = if mb.keep_with_next && has_next {
-        pt_to_sub(48)
-    } else {
-        0
-    };
-    let need = top_gap.saturating_add(mb.height).saturating_add(lookahead);
-
-    if cursor_y.saturating_add(need) > bounds.y1 && *cursor_y > bounds.y0 {
-        let should_push = if mb.para_lines >= 4 {
-            let fit =
-                (bounds.y1.saturating_sub(*cursor_y) / kit.scale.body_leading_sub).max(0) as u32;
-            !widow_orphan_ok(fit, mb.para_lines.saturating_sub(fit), 2, 2) || true
-        } else {
-            true
-        };
-        if should_push {
-            *page = page.saturating_add(1);
-            *cursor_y = bounds.y0;
-            return;
-        }
-    }
-    *cursor_y = cursor_y.saturating_add(top_gap);
-}
-
-fn validate_placed_rect(
-    placed: &[PlacedBlock],
-    page: u32,
-    rect: Rect,
-    span: frisket_model::span::Span,
-    bounds: Rect,
-    diags: &mut Vec<Diagnostic>,
-) {
-    if !rect_in_bounds(rect, bounds) {
-        diags.push(Diagnostic {
-            code: "L001".to_owned(),
-            severity: Severity::Error,
-            message: format!("block exceeds printable page bounds on page {page}"),
-            span: Some(span),
-            fixes: Vec::new(),
-        });
-    }
-    let Some(prev) = placed.last() else {
-        return;
-    };
-    if prev.page == page && !vertical_gap_ok(prev.rect.into(), rect, 0) {
-        diags.push(Diagnostic {
-            code: "L002".to_owned(),
-            severity: Severity::Error,
-            message: format!("vertical block overlap detected on page {page}"),
-            span: Some(span),
-            fixes: Vec::new(),
-        });
-    }
-    if !pagination_keep_next_ok(prev.keep_with_next, prev.page, page) {
-        diags.push(Diagnostic {
-            code: "L004".to_owned(),
-            severity: Severity::Error,
-            message: format!("heading stranded at bottom of page {}", prev.page),
-            span: Some(span),
-            fixes: Vec::new(),
-        });
-    }
 }
 
 fn build_reading(placed: &[PlacedBlock], page_count: u32, bounds: Rect) -> Vec<ReadingPage> {

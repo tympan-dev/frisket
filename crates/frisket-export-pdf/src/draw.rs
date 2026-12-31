@@ -8,8 +8,8 @@ use pdf_writer::{Content, Name, Ref, Str};
 
 use crate::draw_banner::{draw_banner, draw_code, draw_heading};
 use crate::draw_blocks::{draw_callout, draw_figure, draw_figure_grid, draw_list, draw_table};
-use crate::draw_tympan::{TympanVector, emit_rounded_rect_path};
 use crate::fonts::{FontEncoder, PdfFontSlot};
+use crate::picture::TympanVector;
 
 pub(crate) fn sub_to_pt(sub: i32) -> f32 {
     (f64::from(sub) / f64::from(SUB_PER_PT)) as f32
@@ -200,9 +200,7 @@ pub(crate) fn draw_block(
                 drawings,
             );
         }
-        PlacedKind::List { ordered, items } => {
-            draw_list(content, x0, top_y, *ordered, items, kit, enc)
-        }
+        PlacedKind::List { items, .. } => draw_list(content, x0, top_y, items, kit, enc),
         PlacedKind::Divider => {
             let r = hex_rgb(&kit.palette.rule_hex);
             content.set_stroke_rgb(r.0, r.1, r.2);
@@ -396,4 +394,49 @@ pub(crate) fn draw_text(
     content.next_line(x, y);
     content.show(Str(glyph_bytes));
     content.end_text();
+}
+
+pub(crate) fn emit_rounded_rect_path(
+    content: &mut Content,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: f32,
+) {
+    if r <= 0.1 {
+        content.rect(x, y, w, h);
+        return;
+    }
+    let k = r * 0.552_284_8;
+    content.move_to(x + r, y);
+    content.line_to(x + w - r, y);
+    content.cubic_to(x + w - r + k, y, x + w, y + r - k, x + w, y + r);
+    content.line_to(x + w, y + h - r);
+    content.cubic_to(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h);
+    content.line_to(x + r, y + h);
+    content.cubic_to(x + r - k, y + h, x, y + h - r + k, x, y + h - r);
+    content.line_to(x, y + r);
+    content.cubic_to(x, y + r - k, x + r - k, y, x + r, y);
+    content.close_path();
+}
+
+/// Place a figure's form, fitted and centred in the rectangle of its slot.
+pub(crate) fn draw_form(
+    content: &mut Content,
+    name: &str,
+    figure: &TympanVector,
+    (x, bottom): (f32, f32),
+    (width, height): (f32, f32),
+) {
+    if figure.width <= 0.0 || figure.height <= 0.0 || width <= 0.0 || height <= 0.0 {
+        return;
+    }
+    let scale = (width / figure.width).min(height / figure.height);
+    let left = x + (width - figure.width * scale) * 0.5;
+    let top = bottom + height - (height - figure.height * scale) * 0.5;
+    content.save_state();
+    content.transform([scale, 0.0, 0.0, -scale, left, top]);
+    content.x_object(Name(name.as_bytes()));
+    content.restore_state();
 }

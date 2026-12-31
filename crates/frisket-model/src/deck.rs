@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::layout::{FigureFrame, KitSpec, PlacedLine, PlacedRow};
+use crate::layout::{FigureFrame, KitSpec, PlacedItem, PlacedLine, PlacedRow};
 use crate::span::BoxRect;
 
 /// Built-in 16:9 Swiss grid slide templates.
@@ -71,7 +71,7 @@ pub enum SlideElementKind {
         heading: Option<String>,
         body_size_sub: i32,
         paragraphs: Vec<Vec<PlacedLine>>,
-        bullets: Vec<Vec<PlacedLine>>,
+        bullets: Vec<PlacedItem>,
     },
     Card {
         role: String,
@@ -80,7 +80,7 @@ pub enum SlideElementKind {
         title_lines: Vec<String>,
         body_size_sub: i32,
         paragraphs: Vec<Vec<PlacedLine>>,
-        bullets: Vec<Vec<PlacedLine>>,
+        bullets: Vec<PlacedItem>,
     },
     Table {
         col_widths_sub: Vec<i32>,
