@@ -44,6 +44,7 @@ pub use reconcile::{
     reconcile_slide_snapshot, reconcile_snapshot_json, reconcile_snapshot_json_for_tab,
     render_source_typst,
 };
+pub use tympan_bridge::missing_figure_data;
 
 pub(crate) fn layout_fonts_for(kit: &KitSpec) -> FontBundle<'static> {
     let (body_regular, body_bold, body_italic) = match kit.fonts.body.as_str() {

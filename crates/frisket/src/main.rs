@@ -13,10 +13,10 @@ use std::process::ExitCode;
 use frisket_engine::{
     HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets, check_source_with_assets,
     collect_asset_paths, fix_source, format_source, guide_topic, is_deck_source,
-    reconcile_doc_empty, reconcile_snapshot_json_for_tab, render_deck_html_with_assets,
-    render_deck_pdf_with_assets, render_deck_pptx_with_assets, render_source_docx_with_assets,
-    render_source_html_with_assets, render_source_html_workbench, render_source_pdf_with_assets,
-    render_source_typst,
+    missing_figure_data, reconcile_doc_empty, reconcile_snapshot_json_for_tab,
+    render_deck_html_with_assets, render_deck_pdf_with_assets, render_deck_pptx_with_assets,
+    render_source_docx_with_assets, render_source_html_with_assets, render_source_html_workbench,
+    render_source_pdf_with_assets, render_source_typst,
 };
 use frisket_model::diag::Report;
 use frisket_model::layout::AssetMap;
@@ -87,6 +87,11 @@ fn read_doc_and_assets(path_str: &str) -> Result<(String, AssetMap), String> {
             && let Ok(bytes) = dir.read(&rel)
         {
             assets.tympan_sources.insert(rel, bytes);
+        }
+    }
+    for path in missing_figure_data(&assets) {
+        if let Ok(bytes) = dir.read(&path) {
+            assets.figure_data.insert(path, bytes);
         }
     }
     Ok((src, assets))

@@ -1,13 +1,65 @@
 //! Pure in-process Tympan compilation bridge (`#24`): `.toml` -> native vector `TympanVector` + 3x PNG.
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 
 use frisket_export_pdf::TympanVector;
 use frisket_model::diag::{Diagnostic, Severity};
 use frisket_model::layout::{AssetMap, FigureType};
-use tympan_engine::{Bare, Options, Want, run, run_drawing};
-use tympan_model::chart::NoData;
+use tympan_engine::{Bare, Options, Want, run_drawing, run_with};
+use tympan_model::chart::DataFiles;
 use tympan_model::drawing::{Drawing, OpKind};
+
+/// The data files beside one figure, keeping note of those that were asked for and are not there.
+struct Beside<'a> {
+    folder: &'a str,
+    files: &'a BTreeMap<String, Vec<u8>>,
+    missing: RefCell<BTreeSet<String>>,
+}
+
+impl<'a> Beside<'a> {
+    fn figure(name: &'a str, files: &'a BTreeMap<String, Vec<u8>>) -> Self {
+        Self {
+            folder: name.rsplit_once('/').map_or("", |(folder, _)| folder),
+            files,
+            missing: RefCell::default(),
+        }
+    }
+}
+
+impl DataFiles for Beside<'_> {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let path = path.trim_start_matches("./");
+        let path = if self.folder.is_empty() {
+            path.to_owned()
+        } else {
+            format!("{}/{path}", self.folder)
+        };
+        let found = self.files.get(&path).cloned();
+        if found.is_none() {
+            self.missing.borrow_mut().insert(path);
+        }
+        found
+    }
+}
+
+/// The data files, by their path beside the document, that the charts of `assets` read and that are
+/// not in it yet. Tympan is asked, so that what a figure names is read in one place only.
+#[must_use]
+pub fn missing_figure_data(assets: &AssetMap) -> BTreeSet<String> {
+    let options = Options {
+        theme: "light",
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    let mut missing = BTreeSet::new();
+    for (name, source) in &assets.tympan_sources {
+        let beside = Beside::figure(name, &assets.figure_data);
+        let _ = run_with(name, source, None, &beside, &options);
+        missing.append(&mut beside.missing.into_inner());
+    }
+    missing
+}
 
 /// Compiled Tympan figures for one document run.
 pub(crate) struct CompiledTympan {
@@ -32,7 +84,9 @@ pub(crate) fn compile_tympan_assets(assets: &AssetMap, theme: &str) -> CompiledT
         diagnostics: Vec::new(),
     };
     for (src_path, toml_bytes) in &assets.tympan_sources {
-        if let Err(why) = compile_figure(&mut compiled, src_path, toml_bytes, 3) {
+        if let Err(why) =
+            compile_figure(&mut compiled, src_path, toml_bytes, &assets.figure_data, 3)
+        {
             compiled
                 .diagnostics
                 .extend(why.into_iter().map(|w| Diagnostic {
@@ -52,6 +106,7 @@ pub(crate) fn compile_figure(
     compiled: &mut CompiledTympan,
     name: &str,
     toml_bytes: &[u8],
+    data: &BTreeMap<String, Vec<u8>>,
     scale: u32,
 ) -> Result<(), Vec<String>> {
     let svg_opts = Options {
@@ -59,7 +114,8 @@ pub(crate) fn compile_figure(
         want: Want::Svg,
         geometry: false,
     };
-    let (outcome, checked) = run_drawing(name, toml_bytes, None, &NoData, &svg_opts);
+    let beside = Beside::figure(name, data);
+    let (outcome, checked) = run_drawing(name, toml_bytes, None, &beside, &svg_opts);
     if !outcome.report.ok() {
         let mut why: Vec<String> = outcome
             .report
@@ -96,7 +152,7 @@ pub(crate) fn compile_figure(
         }),
         geometry: false,
     };
-    if let Some(png) = run(name, toml_bytes, None, &png_opts).artifact {
+    if let Some(png) = run_with(name, toml_bytes, None, &beside, &png_opts).artifact {
         compiled.assets.pngs.insert(name.to_owned(), png);
     }
     Ok(())
