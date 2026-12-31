@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "frisket"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "frisket-engine",
  "frisket-kernel",
@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-diff"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -113,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-engine"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "flate2",
  "frisket-diff",
@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-docx"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "flate2",
  "frisket-kernel",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-gdocs"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-gslides"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -165,7 +165,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-html"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-pdf"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "flate2",
  "frisket-kernel",
@@ -189,7 +189,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-pptx"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "flate2",
  "frisket-kernel",
@@ -198,11 +198,11 @@ dependencies = [
 
 [[package]]
 name = "frisket-kernel"
-version = "1.2.1"
+version = "1.3.0"
 
 [[package]]
 name = "frisket-kit"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-layout"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -224,7 +224,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-model"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "frisket-kernel",
  "serde",
@@ -234,7 +234,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-source"
-version = "1.2.1"
+version = "1.3.0"
 dependencies = [
  "frisket-kernel",
  "frisket-model",

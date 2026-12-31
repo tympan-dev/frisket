@@ -4,6 +4,11 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+## [1.3.0]
+
+What Frisket cannot set, it now refuses with a place and a way out, and what it measures is what it
+draws. Some documents that passed before will fail: see Breaking.
+
 ### Breaking
 
 - **Source text is no longer printed for what is not set (`#50`):** Footnotes, a stray `{#id}` line,
