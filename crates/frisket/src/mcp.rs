@@ -289,7 +289,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "check",
-            "description": "Validate a Frisket document or 16:9 slide deck against syntax, semantic, kit, and Lean-4 layout kernels.",
+            "description": "Validate a Frisket document or 16:9 slide deck against syntax, semantic, kit and layout checks.",
             "inputSchema": {
                 "type": "object",
                 "required": ["source"],

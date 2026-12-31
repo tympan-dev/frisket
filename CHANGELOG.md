@@ -19,6 +19,13 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 - **A list of references (`#50`):** The sources of `[cite]` are listed at the end of a document; the
   numbers `@cite:key` printed led nowhere.
 
+### Claims
+
+- **The README and `docs/spec/kernel.md` claim what is so (`#47`):** "formally verified", "zero
+  overfull lines", `batchUpdate` replay equivalence, table column fit, byte-span partition, optical
+  hanging punctuation, ink containment and the PDF pixel audit are no longer claimed. The 38 proved
+  claims are each about one function, listed with where its answer is used.
+
 ### Breaking
 
 - **Source text is no longer printed for what is not set (`#50`):** Footnotes, a stray `{#id}` line,

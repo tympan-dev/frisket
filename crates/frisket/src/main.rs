@@ -420,7 +420,7 @@ fn print_report(path: &str, src: &str, report: &Report, format: &str) {
 }
 
 fn print_usage() {
-    println!("frisket — formally verified document typesetter for agents");
+    println!("frisket — checked document typesetter for agents");
     println!("  frisket guide [slides|blocks]");
     println!("  frisket check <file.md> [--before <old.md>] [--format json|text]");
     println!("  frisket fix <file.md> [--in-place] [--format json|text]");
