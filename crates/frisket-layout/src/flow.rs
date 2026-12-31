@@ -24,6 +24,8 @@ pub(crate) struct Flow {
     /// Where the second column of the first page starts: below the title banner.
     page1_top_y: i32,
     placed: Vec<PlacedBlock>,
+    /// The span and room below of each of the headings `placed` ends with.
+    introducing: Vec<(Span, i32)>,
 }
 
 impl Flow {
@@ -36,6 +38,7 @@ impl Flow {
             cursor_y: page_bounds.y0,
             page1_top_y: page_bounds.y0,
             placed: Vec::new(),
+            introducing: Vec::new(),
         }
     }
 
@@ -89,6 +92,62 @@ impl Flow {
         }
     }
 
+    /// Take back the headings that introduce a block of `height` which is about to leave the
+    /// column, so that they leave with it. They stay if the column would be left empty, or if they
+    /// and the block do not fit a column together.
+    fn take_introduction(&mut self, height: i32) -> Vec<(PlacedBlock, Span, i32)> {
+        let here = BoxRect::from(self.column());
+        let in_column = |b: &&PlacedBlock| b.page == self.page && b.rect.x0 == here.x0;
+        let kept = self
+            .placed
+            .iter()
+            .rev()
+            .take_while(|b| in_column(b) && b.keep_with_next)
+            .count()
+            .min(self.introducing.len());
+        let at = self.placed.len() - kept;
+        let top = self.placed.get(at).map_or(self.cursor_y, |b| b.rect.y0);
+        let tall = self.cursor_y.saturating_sub(top).saturating_add(height);
+        let column_height = self.page_bounds.y1.saturating_sub(self.page_bounds.y0);
+        if tall > column_height || !self.placed[..at].iter().any(|b| in_column(&b)) {
+            return Vec::new();
+        }
+        let room = self.introducing.split_off(self.introducing.len() - kept);
+        self.placed
+            .split_off(at)
+            .into_iter()
+            .zip(room)
+            .map(|(block, (span, after))| (block, span, after))
+            .collect()
+    }
+
+    /// Put taken blocks at the cursor, keeping the room between them.
+    fn put_again(&mut self, carried: Vec<(PlacedBlock, Span, i32)>, diags: &mut Vec<Diagnostic>) {
+        let Some(top) = carried.first().map(|(b, ..)| b.rect.y0) else {
+            return;
+        };
+        let column = self.column();
+        let start = self.cursor_y;
+        for (mut block, span, space_after) in carried {
+            let height = block.rect.y1.saturating_sub(block.rect.y0);
+            let y0 = start.saturating_add(block.rect.y0.saturating_sub(top));
+            let rect = Rect {
+                x0: column.x0,
+                y0,
+                x1: column.x1,
+                y1: y0.saturating_add(height),
+            };
+            if !self.two_col {
+                validate_placed_rect(&self.placed, self.page, rect, span, column, diags);
+            }
+            block.page = self.page;
+            block.rect = BoxRect::from(rect);
+            self.cursor_y = rect.y1.saturating_add(space_after);
+            self.introducing.push((span, space_after));
+            self.placed.push(block);
+        }
+    }
+
     fn top_gap(&self, block: &MeasuredBlock) -> i32 {
         if self.cursor_y > self.page_bounds.y0 {
             block.space_before
@@ -127,6 +186,11 @@ impl Flow {
                 continues = true;
             } else if self.cursor_y <= self.page_bounds.y0 {
                 break;
+            } else if !continues {
+                let carried = self.take_introduction(block.height);
+                self.next_column();
+                self.put_again(carried, diags);
+                continue;
             }
             self.next_column();
         }
@@ -152,6 +216,11 @@ impl Flow {
             validate_placed_rect(&self.placed, self.page, rect, span, column, diags);
         }
         anchor_figures(&mut block.kind, rect);
+        if block.keep_with_next {
+            self.introducing.push((span, block.space_after));
+        } else {
+            self.introducing.clear();
+        }
         self.placed.push(PlacedBlock {
             page: self.page,
             rect: BoxRect::from(rect),

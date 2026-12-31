@@ -115,6 +115,27 @@ fn sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     }
 }
 
+/// A heading goes to the next page with a block that is too tall to stay under it.
+#[test]
+fn a_heading_leaves_the_page_with_what_it_introduces() {
+    let row = "| One | Two |\n";
+    let table = format!("| A | B |\n|---|---|\n{}", row.repeat(12));
+    for filler in 10..45 {
+        let body = "A short line.\n\n".repeat(filler);
+        let src = format!(
+            "+++\ntitle = \"Carry\"\nkit = \"frisket\"\n+++\n\n{body}# Figures\n\n{table}"
+        );
+        let (placed, report) = check_source(&src);
+        assert!(report.ok, "{filler}: {:#?}", report.diagnostics);
+        let blocks = placed.expect("placed").blocks;
+        let at = blocks
+            .iter()
+            .position(|b| matches!(b.kind, PlacedKind::Heading { .. }))
+            .expect("the heading");
+        assert_eq!(blocks[at].page, blocks[at + 1].page, "{filler}");
+    }
+}
+
 #[test]
 fn no_predicate_is_overridden_by_a_constant() {
     let mut files = Vec::new();

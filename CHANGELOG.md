@@ -21,6 +21,8 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ### Fixed
 
+- **A heading goes over the page with its block:** A heading before a table or figure that did not fit
+  stayed at the page's end and the run failed (`L004`). It now moves to the next page with the block.
 - **No table edit is lost in a Docs patch (`#72`):** Where a live cell holds several paragraphs, an
   edit across their ends was left out of the patch and the run was `ok`. It is refused (`C003`) with
   its row and column and what to do.
