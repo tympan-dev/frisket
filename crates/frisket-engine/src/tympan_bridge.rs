@@ -36,47 +36,29 @@ pub(crate) fn compile_tympan_assets(assets: &AssetMap, theme: &str) -> CompiledT
     let mut diagnostics = Vec::new();
 
     for (src_path, toml_bytes) in &assets.tympan_sources {
-        let vec_opts = Options {
+        let svg_opts = Options {
             theme,
-            want: Want::ReportOnly,
+            want: Want::Svg,
             geometry: false,
         };
-        let (outcome, checked) = run_drawing(src_path, toml_bytes, None, &NoData, &vec_opts);
+        let (outcome, checked) = run_drawing(src_path, toml_bytes, None, &NoData, &svg_opts);
         if !outcome.report.ok() {
-            for d in &outcome.report.findings().diagnostics {
-                if d.blocks {
-                    diagnostics.push(Diagnostic {
-                        code: "F003".to_owned(),
-                        severity: Severity::Error,
-                        message: format!(
-                            "tympan figure `{src_path}` ({}): {}",
-                            d.slug(),
-                            d.message
-                        ),
-                        span: None,
-                        fixes: Vec::new(),
-                    });
-                }
-            }
-            if diagnostics.is_empty() {
-                diagnostics.push(Diagnostic {
-                    code: "F003".to_owned(),
-                    severity: Severity::Error,
-                    message: format!("tympan figure `{src_path}` failed verification"),
-                    span: None,
-                    fixes: Vec::new(),
-                });
-            }
+            refused(
+                src_path,
+                &outcome.report.findings().diagnostics,
+                &mut diagnostics,
+            );
             continue;
         }
-        if let Some(cd) = checked {
-            vectors.insert(
-                src_path.clone(),
-                TympanVector {
-                    drawing: cd.drawing,
-                    kit: cd.kit,
-                },
-            );
+        if let (Some(cd), Some(svg)) = (checked, outcome.artifact) {
+            match TympanVector::read(&svg, &cd.drawing, &cd.kit) {
+                Ok(vector) => {
+                    vectors.insert(src_path.clone(), vector);
+                }
+                Err(why) => diagnostics.push(figure_error(format!(
+                    "tympan figure `{src_path}` cannot be drawn in PDF: {why}"
+                ))),
+            }
         }
         let png_opts = Options {
             theme,
@@ -97,5 +79,32 @@ pub(crate) fn compile_tympan_assets(assets: &AssetMap, theme: &str) -> CompiledT
         assets: enriched,
         vectors,
         diagnostics,
+    }
+}
+
+fn figure_error(message: String) -> Diagnostic {
+    Diagnostic {
+        code: "F003".to_owned(),
+        severity: Severity::Error,
+        message,
+        span: None,
+        fixes: Vec::new(),
+    }
+}
+
+/// Say what Tympan refused a figure for.
+fn refused(src_path: &str, found: &[tympan_model::diag::Diagnostic], out: &mut Vec<Diagnostic>) {
+    let before = out.len();
+    for d in found.iter().filter(|d| d.blocks) {
+        out.push(figure_error(format!(
+            "tympan figure `{src_path}` ({}): {}",
+            d.slug(),
+            d.message
+        )));
+    }
+    if out.len() == before {
+        out.push(figure_error(format!(
+            "tympan figure `{src_path}` failed verification"
+        )));
     }
 }

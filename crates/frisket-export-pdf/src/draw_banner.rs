@@ -5,8 +5,7 @@ use std::collections::BTreeMap;
 use frisket_model::layout::KitSpec;
 use pdf_writer::Content;
 
-use crate::draw::{draw_text, hex_rgb, sub_to_pt};
-use crate::draw_tympan::emit_rounded_rect_path;
+use crate::draw::{draw_text, emit_rounded_rect_path, hex_rgb, sub_to_pt};
 use crate::fonts::{FontEncoder, PdfFontSlot};
 
 #[allow(clippy::too_many_arguments)]

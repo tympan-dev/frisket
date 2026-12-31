@@ -1,0 +1,36 @@
+[figure]
+areas = """
+a b
+c d
+"""
+
+[box.a]
+label = "Seed tray"
+border = "dashed"
+
+[box.b]
+label = "Potting bench"
+border = "dotted"
+
+[box.c]
+label = "Cold frame"
+border = "thick"
+
+[box.d]
+label = "Allotment"
+
+[[edge]]
+from = "a"
+to = "b"
+style = "dashed"
+
+[[edge]]
+from = "a"
+to = "c"
+style = "dotted"
+
+[[edge]]
+from = "b"
+to = "d"
+style = "thick"
+label = "plant out"

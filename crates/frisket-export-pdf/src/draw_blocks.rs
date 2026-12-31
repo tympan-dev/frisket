@@ -7,9 +7,12 @@ use frisket_model::layout::{FigureFrame, KitSpec, PlacedItem, PlacedLine, Placed
 use frisket_model::span::BoxRect;
 use pdf_writer::{Content, Name, Ref};
 
-use crate::draw::{draw_placed_line, draw_placed_line_styled, draw_text, hex_rgb, sub_to_pt};
-use crate::draw_tympan::{TympanVector, draw_tympan_vector, emit_rounded_rect_path};
+use crate::draw::{
+    draw_form, draw_placed_line, draw_placed_line_styled, draw_text, emit_rounded_rect_path,
+    hex_rgb, sub_to_pt,
+};
 use crate::fonts::{FontEncoder, PdfFontSlot};
+use crate::picture::TympanVector;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_callout(
@@ -162,8 +165,10 @@ pub(crate) fn draw_figure(
     let muted = hex_rgb(&kit.palette.muted_hex);
     let rule = hex_rgb(&kit.palette.rule_hex);
 
-    if let Some(vec_fig) = drawings.get(src) {
-        draw_tympan_vector(content, vec_fig, fx0, fbot, fw, fh);
+    if let Some(figure) = drawings.get(src)
+        && let Some((name, _)) = image_refs.get(src)
+    {
+        draw_form(content, name, figure, (fx0, fbot), (fw, fh));
     } else if let Some((im_name, _)) = image_refs.get(src) {
         content.save_state();
         content.transform([fw, 0.0, 0.0, fh, fx0, fbot]);

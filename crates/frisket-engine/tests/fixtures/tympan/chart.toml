@@ -1,0 +1,16 @@
+[figure]
+title = "Visitors at the garden"
+alt = "Monthly visitors, rising from January to May."
+
+[chart.visits]
+subtitle = "People a month"
+x = "month"
+y = { from = 0 }
+series = [{ column = "people", label = "Visitors", color = "jade" }]
+lines = [{ y = 800, label = "Target {y}", color = "orange" }]
+bands = [{ y = [250, 450], label = "Usual {y}" }]
+marks = [{ x = "max", label = "Best month", note = "{y} in {x}" }]
+
+[chart.visits.data]
+month = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05"]
+people = [310, 340, nan, 980, 620]

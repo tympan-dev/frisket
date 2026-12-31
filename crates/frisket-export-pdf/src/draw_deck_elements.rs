@@ -6,10 +6,12 @@ use frisket_model::deck::SlideElementKind;
 use frisket_model::layout::PlacedItem;
 use pdf_writer::{Content, Name, Ref};
 
-use crate::draw::{draw_placed_line, draw_text, hex_rgb, sub_to_pt};
+use crate::draw::{
+    draw_form, draw_placed_line, draw_text, emit_rounded_rect_path, hex_rgb, sub_to_pt,
+};
 use crate::draw_blocks::{draw_marker, draw_table};
-use crate::draw_tympan::{TympanVector, draw_tympan_vector, emit_rounded_rect_path};
 use crate::fonts::{FontEncoder, PdfFontSlot};
+use crate::picture::TympanVector;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_slide_element(
@@ -109,8 +111,10 @@ pub(crate) fn draw_slide_element(
             let cap_h = if caption.is_empty() { 0.0 } else { 18.0 };
             let img_h = (h - cap_h).max(1.0);
             let img_bot = bot_y + cap_h;
-            if let Some(vec_fig) = drawings.get(src) {
-                draw_tympan_vector(content, vec_fig, x0, img_bot, w, img_h);
+            if let Some(figure) = drawings.get(src)
+                && let Some((name, _)) = image_refs.get(src)
+            {
+                draw_form(content, name, figure, (x0, img_bot), (w, img_h));
             } else if let Some((im_name, _)) = image_refs.get(src) {
                 content.save_state();
                 content.transform([w, 0.0, 0.0, img_h, x0, img_bot]);

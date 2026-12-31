@@ -7,10 +7,10 @@ mod draw_banner;
 mod draw_blocks;
 mod draw_deck;
 mod draw_deck_elements;
-mod draw_tympan;
 mod font_collect;
 mod fonts;
 mod images;
+mod picture;
 
 use std::collections::BTreeMap;
 
@@ -18,12 +18,13 @@ use frisket_model::layout::{AssetMap, PlacedDoc, PlacedKind};
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect as PdfRect, Ref, TextStr};
 
 pub use draw_deck::render_deck_pdf;
-pub use draw_tympan::TympanVector;
 pub use fonts::PdfFonts;
+pub use picture::TympanVector;
 
 use draw::{draw_block, draw_running_chrome, hex_rgb, sub_to_pt};
 use fonts::{FontEncoder, FontRefTuple, PdfFontSlot, write_embedded_font};
 use images::{DecodedImage, decode_png_rgb, zlib_compress};
+use picture::write_forms;
 
 /// Summary of PDF pages prepared for vector emission.
 #[must_use]
@@ -105,6 +106,7 @@ pub fn render_pdf_with_drawings(
         write_embedded_font(&mut pdf, *refs, encoder.subset(*slot));
     }
     write_image_xobjects(&mut pdf, &decoded_images, &image_refs);
+    write_forms(&mut pdf, &mut alloc, drawings, &mut image_refs);
 
     for p in 1..=page_count {
         let p_idx = (p - 1) as usize;

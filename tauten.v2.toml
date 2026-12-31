@@ -53,7 +53,6 @@ external_deps = [
   "png",
   "skrifa",
   "subsetter",
-  "tympan-kernel",
   "tympan-model",
   "tympan-text",
 ]

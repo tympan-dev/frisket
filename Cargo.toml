@@ -31,7 +31,6 @@ publish = false
 # Without its default features: they bring in getrandom and rustix, for randomness, process identity
 # and directory descriptors, and nothing here uses any of them. The tag is the one Tympan uses.
 tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.10.0", default-features = false, features = ["serde"] }
-tympan-kernel = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.2" }
 tympan-model = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.2" }
 tympan-kit = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.2" }
 tympan-text = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.2" }

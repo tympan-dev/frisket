@@ -24,8 +24,10 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
   bulleted, and an indented line without a marker goes on with the item above it. Numbered lists on
   slides are numbered, and each numbered list in DOCX starts at 1. In a Google Docs patch the nesting
   is not yet carried.
-
-
+- **A figure in a PDF is Tympan's picture (`#63`):** Dashed and dotted lines, round bends and the gap
+  where one edge crosses another are no longer lost: Frisket draws every mark of the SVG Tympan writes,
+  where it drew the figure with code of its own. Its words stay text that can be searched and copied.
+  A mark that cannot be drawn exactly is an error, `F003`.
 
 ## [1.2.1]
 
